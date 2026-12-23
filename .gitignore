@@ -1,0 +1,40 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# PHP dependencies (Composer)
+src/vendor/
+vendor/
+
+# Node / frontend assets (jika nanti pakai Vite, Tailwind, dll.)
+src/node_modules/
+node_modules/
+src/public/build/
+src/public/hot/
+
+# Storage, cache, logs & uploads
+src/storage/logs/*
+src/storage/framework/cache/*
+src/storage/framework/sessions/*
+src/storage/framework/views/*
+!src/storage/logs/.gitkeep
+!src/storage/framework/cache/.gitkeep
+!src/storage/framework/sessions/.gitkeep
+!src/storage/framework/views/.gitkeep
+*.log
+
+# Docker & database local artifacts
+docker/data/
+db_data/
+*.sql
+*.sqlite
+*.sqlite3
+
+# IDE & OS junk
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
