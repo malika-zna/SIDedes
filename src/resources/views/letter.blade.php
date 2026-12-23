@@ -75,7 +75,7 @@
 
 <body>
   <header><strong>STIKES MALANG</strong><br>Sistem Informasi Surat Menyurat</header>
-  <footer><img src="{{ $qr }}" alt="QR validasi surat"><strong>Validasi Surat SISURAT</strong><br>Pindai kode QR untuk
+  <footer><img src="{{ $qr }}" alt="QR validasi surat"><strong>Validasi Surat SIDedes</strong><br>Pindai kode QR untuk
     memeriksa bahwa nomor surat terdaftar.<br>Token: {{ $token }}</footer>
   <h1>{{ $title }}</h1>
   <p class="number">Nomor: {{ $number }}</p>

@@ -1,8 +1,9 @@
-@extends('layouts.sisurat', ['title' => 'Dashboard · SISURAT', 'breadcrumb' => 'Dashboard'])
+@extends('layouts.sidedes', ['title' => 'Dashboard · SIDedes', 'breadcrumb' => 'Dashboard'])
 
 @section('content')
   @php
-    $role = auth()->user()->role;
+    $user = auth()->user() ?? ($previewUser ?? null);
+    $role = $user->role;
     $canCreate = in_array($role, ['MAHASISWA', 'HRD'], true);
     $badgeClass = [
       'Menunggu Verifikasi' => 'bg-[#fff3dc] text-[#80500d]',
@@ -20,7 +21,7 @@
         <span class="h-px w-5 bg-[#f3ca83]"></span> SISTEM INFORMASI SURAT MENYURAT
       </p>
       <h1 class="text-[clamp(1.7rem,2.7vw,2.25rem)] leading-tight font-bold tracking-[-.035em]">
-        Selamat datang, {{ explode(' ', auth()->user()->name)[0] }}!
+        Selamat datang, {{ explode(' ', $user?->name ?? 'Tamu')[0] }}!
       </h1>
       <p class="mt-2 max-w-[385px] text-sm leading-6 text-[#d4e0ed]">
         {{ $role === 'MAHASISWA' ? 'Ajukan surat akademik, pantau status pengajuan, dan unduh surat resmi dalam satu portal.' : 'Kelola pengajuan, tinjau status, dan akses surat resmi dari satu portal.' }}

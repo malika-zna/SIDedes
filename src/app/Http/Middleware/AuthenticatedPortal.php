@@ -7,11 +7,19 @@ use Illuminate\Http\Request;
 
 class AuthenticatedPortal
 {
-    public function handle(Request $request, Closure $next)
-    {
-        abort_unless($request->user(), 401, 'Silakan masuk terlebih dahulu.');
-        $response = $next($request);
-        $response->headers->set('Cache-Control', 'private, no-store');
-        return $response;
+  public function handle(Request $request, Closure $next)
+  {
+    if (!$request->user()) {
+      if ($request->expectsJson() || $request->is('api/*')) {
+        return response()->json(['message' => 'Silakan masuk terlebih dahulu.'], 401);
+      }
+
+      return redirect()->guest(route('login'));
     }
+
+    $response = $next($request);
+    $response->headers->set('Cache-Control', 'private, no-store');
+
+    return $response;
+  }
 }

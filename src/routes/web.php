@@ -7,6 +7,36 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
+if (app()->environment('local')) {
+    Route::get('/preview-dashboard', function () {
+        $previewUser = (object) [
+            'id' => 1,
+            'name' => 'Nabila Putri Rahma',
+            'role' => 'MAHASISWA',
+            'nim' => '230101045',
+            'prodi' => 'S1 Keperawatan',
+        ];
+        
+
+        return view('sidedes.dashboard', [
+            'previewUser' => $previewUser,
+            'types' => [
+                'AK' => ['Surat Aktif Kuliah', 'Instansi tujuan', ''],
+                'PP' => ['Surat Pengantar Penelitian', 'Judul dan lokasi penelitian', ''],
+                'IP' => ['Surat Izin Praktik', 'Lokasi dan periode praktik', ''],
+            ],
+            'stats' => ['total' => 4, 'pending' => 1, 'processing' => 1, 'issued' => 2],
+            'pendingCount' => 1,
+            'recentLetters' => collect(),
+            'categories' => [
+                'AK' => ['name' => 'Surat Aktif Kuliah'],
+                'PP' => ['name' => 'Surat Pengantar Penelitian'],
+                'IP' => ['name' => 'Surat Izin Praktik'],
+            ],
+        ]);
+    });
+}
+
 // Validasi surat publik (mendukung QR link /validate/{token} dan form cek manual)
 Route::get('/validate', [LetterController::class, 'validatePage'])
     ->name('letters.validate.form')

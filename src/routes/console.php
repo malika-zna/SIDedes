@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
-Artisan::command('sisurat:user {role} {email} {name} {--nim=} {--prodi=}', function () {
+Artisan::command('sidedes:user {role} {email} {name} {--nim=} {--prodi=}', function () {
     $role = Str::upper($this->argument('role'));
     $email = Str::lower($this->argument('email'));
     $validator = Validator::make([
@@ -33,4 +33,4 @@ Artisan::command('sisurat:user {role} {email} {name} {--nim=} {--prodi=}', funct
     ]);
     $this->info('Akun dibuat.');
     return 0;
-})->purpose('Buat akun SISURAT dari konsol server');
+})->purpose('Buat akun SIDedes dari konsol server');
