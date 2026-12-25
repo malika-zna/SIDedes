@@ -1,153 +1,380 @@
 <!doctype html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
-  <title>{{ $title ?? 'SIDedes · STIKES Malang' }}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>{{ $title ?? 'SIDedes · STIKes Kendedes Malang' }}</title>
+  <link rel="icon" href="{{ asset('SIDedes.svg') }}" type="image/svg+xml">
+  @vite(['resources/css/app.css'])
   <style>
-    body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-    dialog::backdrop { background: rgba(11, 26, 47, 0.65); }
+    dialog::backdrop {
+      background: rgba(11, 26, 47, 0.65);
+    }
   </style>
 </head>
-<body
-  class="min-h-screen bg-[#f4f7fb] text-[#142842]"
-  data-open-modal="{{ session('open_modal', '') }}"
-  data-token="{{ request('token', old('token', '')) }}"
->
+
+<body class="min-h-screen bg-[#f5f6f8] text-[#18181b] antialiased" data-open-modal="{{ session('open_modal', '') }}"
+  data-token="{{ request('token', old('token', '')) }}">
   @php
+    $isPreview = isset($previewUser); // <-- Wajib ditambahkan agar tidak error
     $user = auth()->user() ?? ($previewUser ?? null);
-    $role =$user?->role; // MAHASISWA | BAAK | HRD | ADMIN
-    $canCreate = in_array($role, ['MAHASISWA', 'HRD'], true);
-    $initials =$user
-      ? collect(explode(' ', $user->name))->take(2)->map(fn($p) => mb_substr($p, 0, 1))->implode('')
-      : '';
+    $role = $user?->role ?? 'MAHASISWA'; // MAHASISWA | BAAK | HRD | ADMIN
+    $roleLabels = [
+      'MAHASISWA' => 'Mahasiswa',
+      'BAAK' => 'BAAK',
+      'HRD' => 'HRD',
+      'ADMIN' => 'Admin',
+    ];
+    $sectionLabels = [
+      'MAHASISWA' => 'Layanan surat',
+      'BAAK' => 'Surat akademik',
+      'HRD' => 'Surat kepegawaian',
+      'ADMIN' => 'Administrasi sistem',
+    ];
+
+    $navUrl = function (string $path, array $query = []) use ($isPreview, $role) {
+      if ($isPreview) {
+        $path = '/preview' . ($path === '/' ? '/dashboard' : $path);
+        $query = array_merge(['role' => $role], $query);
+      }
+      return url($path) . ($query ? '?' . http_build_query($query) : '');
+    };
   @endphp
 
-  @auth
-    <aside
-      id="sidedes-sidebar"
-      aria-label="Navigasi utama"
-      class="fixed inset-y-0 left-0 z-30 hidden w-[244px] flex-col bg-[#10233c] text-white lg:flex"
-    >
-      <div class="flex min-h-[84px] items-center gap-3 border-b border-[#2b3d56] px-5">
-        <div class="grid size-10 shrink-0 place-items-center rounded-[10px] bg-[#efc477] text-[#172c46]">
-          @include('partials.icon', ['name' => 'school', 'size' => 24])
+  @if($user)
+    <aside id="sidedes-sidebar" aria-label="Navigasi utama"
+      class="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col bg-[#1b1926] text-white lg:flex">
+      <!-- Brand -->
+      <div class="flex min-h-[78px] items-center gap-3 px-5 pt-2">
+        <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#2e2b3f] text-white">
+          @include('partials.icon', ['name' => 'file', 'size' => 19])
         </div>
         <div>
-          <div class="text-lg leading-tight font-bold tracking-[.035em]">SIDedes<span class="text-[#efc477]">.</span></div>
-          <div class="text-sm text-[#b8c8da]">STIKES Malang</div>
+          <div class="text-[17px] leading-tight font-bold tracking-tight">SIDedes</div>
+          <div class="text-[11px] text-[#9e9ab0]">STIKes Kendedes Malang</div>
         </div>
-        <button type="button" class="ml-auto grid size-11 place-items-center lg:hidden" data-close-menu aria-label="Tutup menu">
+        <button type="button" class="ml-auto grid size-10 place-items-center lg:hidden" data-close-menu
+          aria-label="Tutup menu">
           @include('partials.icon', ['name' => 'close'])
         </button>
       </div>
 
-      <nav class="space-y-1 px-4 pt-6">
-        <p class="mb-2 px-3 text-xs font-semibold tracking-[.13em] text-[#acbed4]">MENU UTAMA</p>
-        <a href="{{ route('dashboard') }}" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ request()->routeIs('dashboard') ? 'bg-[#233c59] text-[#f4ca81]' : 'text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white' }}">
-          @include('partials.icon', ['name' => 'grid', 'size' => 19]) Dashboard
+      <!-- Menu Utama -->
+      <!-- Menu Utama -->
+      <nav class="flex-1 space-y-1 px-3.5 pt-5">
+        <p class="mb-2.5 px-3 text-[10px] font-bold tracking-[.14em] text-[#8d88a1] uppercase">RUANG KERJA</p>
+
+        @php
+          $isDashboard = request()->routeIs('dashboard') || request()->is('preview/dashboard');
+          $isCreate = request()->routeIs('letters.create') || request()->is('preview/letters/create');
+          $isArchive = request()->query('status') === 'Terbit';
+          $isMyLetters = !$isCreate && !$isArchive && (
+            request()->routeIs('letters.index', 'letters.show', 'letters.edit', 'letters.confirmation', 'letters.resubmit-confirmation', 'letters.preview') ||
+            request()->is('letters*', 'preview/letters*')
+          );
+
+          $activeClass = 'bg-[#d9f972] font-semibold text-[#18181b]';
+          $inactiveClass = 'text-[#c9c5d8] hover:bg-[#272436] hover:text-white';
+        @endphp
+
+        <!-- Dasbor -->
+        <a href="{{ $navUrl('/') }}"
+          class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isDashboard ? $activeClass : $inactiveClass }}">
+          <span class="flex items-center gap-3">
+            @include('partials.icon', ['name' => 'grid', 'size' => 17]) Dasbor
+          </span>
+          @if($isDashboard)
+            <span class="text-xs">›</span>
+          @endif
         </a>
-        @if($canCreate)
-          <button type="button" data-open-create class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white">
-            @include('partials.icon', ['name' => 'file', 'size' => 19]) {{ $role === 'HRD' ? 'Buat Surat' : 'Pengajuan Surat' }}
-          </button>
-        @endif
-        <a href="{{ route('letters.index') }}" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ request()->routeIs('letters.*') ? 'bg-[#233c59] text-[#f4ca81]' : 'text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white' }}">
-          @include('partials.icon', ['name' => 'history', 'size' => 19])
-          {{ $role === 'MAHASISWA' ? 'Riwayat Pengajuan' : ($role === 'ADMIN' ? 'Seluruh Surat' : 'Antrean Surat') }}
-        </a>
-        @if($role === 'ADMIN')
-          <a href="{{ route('activity.index') }}" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium {{ request()->routeIs('activity.*') ? 'bg-[#233c59] text-[#f4ca81]' : 'text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white' }}">
-            @include('partials.icon', ['name' => 'users', 'size' => 19]) Log Aktivitas
+
+        @if($role === 'MAHASISWA')
+          <!-- Ajukan surat -->
+          <a href="{{ $navUrl('/letters/create') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isCreate ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Ajukan surat
+            </span>
+            @if($isCreate)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <!-- Pengajuan saya -->
+          <a href="{{ $navUrl('/letters') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isMyLetters ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'history', 'size' => 17]) Pengajuan saya
+            </span>
+            @if($isMyLetters)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <!-- Arsip surat -->
+          <a href="{{ $navUrl('/letters', ['status' => 'Terbit']) }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isArchive ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Arsip surat
+            </span>
+            @if($isArchive)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+        @elseif($role === 'BAAK')
+          @php
+            $baakStatus = request()->query('status');
+            $isBaakIssued = request()->routeIs('baak.letters.published') ||
+              request()->is('preview/letters/*/published') ||
+              in_array($baakStatus, ['Terbit', 'Diverifikasi']);
+
+            $isBaakTemplates = request()->routeIs('baak.templates*') ||
+              request()->is('templates*', 'preview/templates*');
+
+            $isBaakArchive = request()->routeIs('baak.archive*') ||
+              request()->is('archive*', 'preview/archive*');
+
+            $isBaakQueue = !$isBaakIssued && !$isBaakTemplates && !$isBaakArchive && (
+              request()->routeIs(
+                'letters.index',
+                'baak.letters.verify',
+                'baak.letters.revision-form',
+                'baak.letters.template-preview',
+                'baak.letters.publish-confirm'
+              ) ||
+              request()->is('letters*', 'preview/letters*')
+            );
+          @endphp
+
+          <!-- Antrean verifikasi -->
+          <a href="{{ $navUrl('/letters') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isBaakQueue ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'history', 'size' => 17]) Antrean verifikasi
+            </span>
+            @if($isBaakQueue)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <!-- Surat terbit -->
+          <a href="{{ $navUrl('/letters', ['status' => 'Terbit']) }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isBaakIssued ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'check', 'size' => 17]) Surat terbit
+            </span>
+            @if($isBaakIssued)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <!-- Templat surat -->
+          <a href="{{ $navUrl('/templates') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isBaakTemplates ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Templat surat
+            </span>
+            @if($isBaakTemplates)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <!-- Arsip akademik -->
+          <a href="{{ $navUrl('/archive') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isBaakArchive ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Arsip akademik
+            </span>
+            @if($isBaakArchive)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+        @elseif($role === 'HRD')
+          @php
+            $hrdStatus = request()->query('status');
+            $isHrdIssued = $hrdStatus === 'Terbit';
+            $isHrdTemplates = request()->routeIs('letters.create') || request()->is('preview/letters/create');
+            $isHrdArchive = request()->is('archive*', 'preview/archive*');
+            $isHrdQueue = !$isHrdIssued && !$isHrdTemplates && !$isHrdArchive && (
+              request()->routeIs('letters.index', 'letters.show') ||
+              request()->is('letters*', 'preview/letters*')
+            );
+          @endphp
+
+          <a href="{{ $navUrl('/letters') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isHrdQueue ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'history', 'size' => 17]) Permohonan pegawai
+            </span>
+            @if($isHrdQueue)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/letters', ['status' => 'Terbit']) }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isHrdIssued ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'check', 'size' => 17]) Surat terbit
+            </span>
+            @if($isHrdIssued)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/letters/create') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isHrdTemplates ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Templat surat
+            </span>
+            @if($isHrdTemplates)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/archive') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isHrdArchive ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Arsip kepegawaian
+            </span>
+            @if($isHrdArchive)
+              <span class="text-xs">›</span>
+            @endif
+          </a>
+        @elseif($role === 'ADMIN')
+          @php
+            $isAdminUsers = request()->routeIs('admin.users*') || request()->is('admin/users*', 'preview/admin/users*');
+            $isAdminRoles = request()->routeIs('admin.roles*') || request()->is('admin/roles*', 'preview/admin/roles*');
+            $isAdminConfig = request()->routeIs('admin.config*') || request()->is('admin/config*', 'preview/admin/config*');
+            $isAdminActivity = request()->routeIs('activity.index', 'admin.activity*') || request()->is('activity*', 'admin/activity*', 'preview/activity*', 'preview/admin/activity*');
+          @endphp
+
+          <a href="{{ $navUrl('/admin/users') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isAdminUsers ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'users', 'size' => 17]) Pengguna
+            </span>
+            @if($isAdminUsers)
+              <span class="text-xs">&rsaquo;</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/admin/roles') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isAdminRoles ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'shield', 'size' => 17]) Peran &amp; akses
+            </span>
+            @if($isAdminRoles)
+              <span class="text-xs">&rsaquo;</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/letters') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isAdminConfig ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'file', 'size' => 17]) Konfigurasi surat
+            </span>
+            @if($isAdminConfig)
+              <span class="text-xs">&rsaquo;</span>
+            @endif
+          </a>
+
+          <a href="{{ $navUrl('/admin/activity') }}"
+            class="flex min-h-10 items-center justify-between rounded-lg px-3 text-[13px] font-medium transition {{ $isAdminActivity ? $activeClass : $inactiveClass }}">
+            <span class="flex items-center gap-3">
+              @include('partials.icon', ['name' => 'clock', 'size' => 17]) Log aktivitas
+            </span>
+            @if($isAdminActivity)
+              <span class="text-xs">&rsaquo;</span>
+            @endif
           </a>
         @endif
-
-        <p class="mt-7 mb-2 px-3 text-xs font-semibold tracking-[.13em] text-[#acbed4]">LAYANAN</p>
-        <button type="button" data-open-modal="validate" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white">
-          @include('partials.icon', ['name' => 'shield', 'size' => 19]) Validasi Surat
-        </button>
-        <button type="button" data-open-modal="help" class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-[#c1cfdf] hover:bg-[#1c3450] hover:text-white">
-          @include('partials.icon', ['name' => 'help', 'size' => 19]) Pusat Bantuan
-        </button>
       </nav>
 
-      <div class="mt-auto px-4 pb-5 pt-8">
-        <div class="flex items-center gap-3 rounded-xl border border-[#344b67] bg-[#1a304b] p-3">
-          <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#2b435e] text-[#efc477]">
-            @include('partials.icon', ['name' => 'shield', 'size' => 18])
-          </div>
-          <div>
-            <div class="text-sm font-semibold">Portal {{ $role === 'MAHASISWA' ? 'Mahasiswa' :$role }}</div>
-            <div class="text-sm text-[#bdcadd]">SIDedes · STIKES Malang</div>
-          </div>
+      <!-- Footer Sidebar -->
+      <div class="mt-auto px-4 pb-5">
+        <button type="button" data-open-modal="help"
+          class="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13px] font-medium text-[#c9c5d8] hover:text-white">
+          @include('partials.icon', ['name' => 'help', 'size' => 17]) Pusat bantuan
+        </button>
+        <div class="mt-3 border-t border-[#2c293d] pt-3 text-[11px] text-[#7c7791]">
+          SIDedes &nbsp;/&nbsp; Portal persuratan
         </div>
       </div>
     </aside>
 
     <div id="sidedes-backdrop" data-close-menu class="fixed inset-0 z-20 hidden bg-slate-950/50 lg:hidden"></div>
-  @endauth
+  @endif
 
-  <div class="@auth lg:ml-[244px] @endauth">
-    <header class="flex min-h-[73px] items-center justify-between gap-3 border-b border-[#e2e8ef] bg-white px-4 sm:px-7 lg:px-8">
+  <div class="{{ $user ? 'lg:ml-[240px]' : '' }}">
+    <!-- Topbar -->
+    <header
+      class="flex min-h-[68px] items-center justify-between gap-3 border-b border-[#e5e7eb] bg-white px-4 sm:px-7 lg:px-8">
       <div class="flex items-center gap-3">
-        @auth
-          <button type="button" data-toggle-menu aria-label="Buka navigasi" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#dce3eb] bg-white px-2.5 text-[#233954] lg:hidden">
+        @if($user)
+          <button type="button" data-toggle-menu aria-label="Buka navigasi"
+            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#e5e7eb] bg-white px-2.5 text-[#18181b] lg:hidden">
             @include('partials.icon', ['name' => 'menu'])
           </button>
-        @endauth
-        <p class="hidden items-center gap-2 text-sm text-[#52657d] sm:flex">
-          <span>SIDedes</span>
-          @include('partials.icon', ['name' => 'right', 'size' => 13])
-          <span class="font-semibold text-[#172c47]">{{ $breadcrumb ?? 'Dashboard' }}</span>
+        @endif
+        <p class="flex items-center gap-2 text-[13px] text-[#71717a]">
+          <span>{{ $sectionLabels[$role] ?? 'Layanan surat' }}</span>
+          <span>›</span>
+          <span class="font-semibold text-[#18181b]">{{ $breadcrumb ?? 'Dasbor' }}</span>
         </p>
-        <span class="font-bold sm:hidden">SIDedes</span>
       </div>
 
-      @auth
-        <div class="relative flex items-center gap-2 sm:gap-4">
-          <button type="button" data-open-modal="notifications" aria-label="Notifikasi" class="relative grid size-11 place-items-center rounded-lg text-[#344c67] hover:bg-slate-100">
-            @include('partials.icon', ['name' => 'bell'])
+      @if($user)
+        <div class="relative flex items-center gap-3">
+          <button type="button" data-open-modal="notifications" aria-label="Notifikasi"
+            class="relative grid size-9 place-items-center rounded-lg border border-[#e5e7eb] bg-white text-[#52525b] hover:bg-slate-50">
+            @include('partials.icon', ['name' => 'bell', 'size' => 17])
             @if(($pendingCount ?? 0) > 0)
-              <span class="absolute top-2 right-2 size-2 rounded-full bg-[#bb7825] ring-2 ring-white"></span>
+              <span class="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-amber-500"></span>
             @endif
           </button>
 
-          <div class="h-8 w-px bg-[#e3e9f0]"></div>
-
-          <button type="button" data-toggle-profile class="flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-left hover:bg-slate-50">
-            <span class="grid size-9 place-items-center rounded-full bg-[#e7eef7] text-sm font-bold text-[#31567c]">{{ $initials }}</span>
-            <span class="hidden sm:block">
-              <span class="block text-sm font-bold">{{ $user->name }}</span>
-              <span class="block text-sm text-[#52657d]">{{ $role === 'MAHASISWA' ? 'Mahasiswa' :$role }}</span>
+          <button type="button" data-toggle-profile
+            class="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50">
+            <span class="grid size-9 place-items-center rounded-lg border border-[#e5e7eb] bg-[#f8fafc] text-[#52525b]">
+              @include('partials.icon', ['name' => 'users', 'size' => 17])
+            </span>
+            <span class="hidden leading-tight sm:block">
+              <span class="block text-[13px] font-semibold text-[#18181b]">{{ $user->name }}</span>
+              <span class="block text-[11px] text-[#71717a]">{{ $roleLabels[$role] ?? $role }}</span>
             </span>
             @include('partials.icon', ['name' => 'chevron', 'size' => 15])
           </button>
 
-          <div id="sidedes-profile-menu" class="absolute right-0 top-[calc(100%+8px)] z-10 hidden min-w-52 rounded-xl border border-[#e1e7ee] bg-white p-2 shadow-sm">
-            <button type="button" data-open-modal="profile" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#dce3eb] bg-white px-4 text-sm font-semibold text-[#233954] hover:bg-slate-50">
+          <div id="sidedes-profile-menu"
+            class="absolute right-0 top-[calc(100%+8px)] z-10 hidden min-w-52 rounded-xl border border-[#e5e7eb] bg-white p-2 shadow-sm">
+            <button type="button" data-open-modal="profile"
+              class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[#e5e7eb] bg-white px-4 text-sm font-semibold text-[#18181b] hover:bg-slate-50">
               Lihat profil
             </button>
             <form method="POST" action="{{ route('logout') }}" class="mt-2">
               @csrf
-              <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#dce3eb] bg-white px-4 text-sm font-semibold text-[#233954] hover:bg-slate-50">
+              <button type="submit"
+                class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[#e5e7eb] bg-white px-4 text-sm font-semibold text-[#18181b] hover:bg-slate-50">
                 Keluar
               </button>
             </form>
           </div>
         </div>
       @else
-        <button type="button" data-open-modal="validate" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#dce3eb] bg-white px-4 text-sm font-semibold text-[#233954] hover:bg-slate-50">
+        <button type="button" data-open-modal="validate"
+          class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-4 text-sm font-semibold text-[#18181b] hover:bg-slate-50">
           @include('partials.icon', ['name' => 'shield', 'size' => 17]) Validasi Surat
         </button>
-      @endauth
+      @endif
     </header>
 
     <main class="mx-auto max-w-[1600px] px-4 pt-6 pb-4 sm:px-7 lg:px-8">
       @if(session('notice'))
-        <div role="status" class="mb-4 flex items-center justify-between gap-2 rounded-lg bg-emerald-100 px-4 py-2 text-sm text-emerald-900">
+        <div role="status"
+          class="mb-4 flex items-center justify-between gap-2 rounded-lg bg-emerald-100 px-4 py-2 text-sm text-emerald-900">
           <span>{{ session('notice') }}</span>
         </div>
       @endif
@@ -160,8 +387,9 @@
 
       @yield('content')
 
-      <footer class="mt-5 flex flex-wrap justify-between gap-2 border-t border-[#e0e7ef] pt-3 text-sm text-[#52657d]">
-        <span>© {{ now()->year }} SIDedes · STIKES Malang</span>
+      <footer class="mt-6 flex flex-wrap justify-between gap-2 border-t border-[#e5e7eb] pt-3 text-xs text-[#71717a]">
+        <span>© {{ now()->year }} {{ isset($previewUser) ? 'Data contoh · ' : '' }}SIDedes · STIKes Kendedes
+          Malang</span>
       </footer>
     </main>
   </div>
@@ -197,14 +425,18 @@
       }
 
       function openModal(name, letter = null) {
+        if (!name) return; // Cegah modal terbuka jika nama kosong
         closeProfile();
         setMenu(false);
         if (!dialog) return;
 
+        const targetPanel = dialog.querySelector(`[data-panel="${name}"]`);
+        if (!targetPanel) return; // Cegah modal kosong terbuka
+
         if (titleEl) titleEl.textContent = titles[name] ?? '';
 
         dialog.querySelectorAll('[data-panel]').forEach((panel) => {
-          panel.classList.toggle('hidden', panel.getAttribute('data-panel') !== name);
+          panel.classList.toggle('hidden', panel !== targetPanel);
         });
 
         if (name === 'detail' && letter) {
@@ -220,6 +452,21 @@
 
         if (!dialog.open) dialog.showModal();
       }
+
+      // Gunakan event delegation untuk tombol close & open
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-close-dialog]')) {
+          dialog?.close();
+          return;
+        }
+
+        const openBtn = e.target.closest('[data-open-modal]');
+        if (openBtn) {
+          const modalName = openBtn.getAttribute('data-open-modal');
+          if (modalName) openModal(modalName);
+        }
+      });
+
 
       document.querySelectorAll('[data-open-modal]').forEach((el) => {
         el.addEventListener('click', () => openModal(el.getAttribute('data-open-modal')));
@@ -279,4 +526,5 @@
     })();
   </script>
 </body>
+
 </html>

@@ -5,6 +5,7 @@ services:
       dockerfile: docker/php/Dockerfile
     volumes:
       - ./src:/var/www/html
+      - vendor_data:/var/www/html/vendor
     environment:
       DB_HOST: mariadb
       DB_NAME: ${DB_NAME}
@@ -23,6 +24,17 @@ services:
     depends_on:
       - app
 
+  node:
+    image: node:20-alpine
+    profiles: ["dev"]
+    working_dir: /var/www/html
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./src:/var/www/html
+      - node_modules:/var/www/html/node_modules
+    command: npm run dev -- --host 0.0.0.0
+
   mariadb:
     image: mariadb:11
     environment:
@@ -35,3 +47,5 @@ services:
 
 volumes:
   db_data:
+  vendor_data:
+  node_modules:
