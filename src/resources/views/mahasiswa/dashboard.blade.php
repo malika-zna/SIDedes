@@ -9,136 +9,80 @@
     $today = BaakUi::isPreview() ? BaakSampleData::today() : now();
     $firstName = explode(' ', trim((auth()->user() ?? $previewUser)->name))[0];
     $total = $stats['total'];
-    $percent = $total > 0 ? (int) round($stats['issued'] / $total * 100) : 0;
-    $circumference = 2 * M_PI * 40.02;
+    $revision = $stats['revision'];
+    // Bila hanya satu surat yang perlu direvisi, tombol banner langsung membuka formulir perbaikannya.
+    $revised = $revision === 1 ? collect($recentLetters)->firstWhere('status', 'Perlu revisi') : null;
     $cards = [
-      ['Total pengajuan', $total, 'Semua waktu', 'inbox-soft-16', 'bg-[#dff3e9]'],
-      ['Dalam proses', $stats['pending'] + $stats['processing'], 'Sedang ditangani BAAK', 'clock-amber-16', 'bg-[#fff2d6]'],
-      ['Siap diunduh', $stats['issued'], 'Tersimpan di Arsip surat', 'download-blue-16', 'bg-[#e1f1fd]'],
-      ['Perlu revisi', $stats['revision'], 'Perlu Anda perbaiki', 'edit-red-16', 'bg-[#fde8e4]'],
-    ];
-    $rowStyles = [
-      'Diverifikasi' => ['bg-[#e1f1fd]', 'doc-blue-17'],
-      'Perlu revisi' => ['bg-[#fde8e4]', 'doc-red-17'],
-      'Ditolak' => ['bg-[#fde8e4]', 'doc-red-17'],
-      'Terbit' => ['bg-[#dff4e3]', 'doc-success-17'],
+      ['Total pengajuan', $total, 'Semua waktu', 'inbox-soft-16', 'soft', MahasiswaUi::url('/letters')],
+      ['Dalam proses', $stats['pending'] + $stats['processing'], 'Sedang ditangani BAAK', 'clock-amber-16', 'amber', MahasiswaUi::url('/letters', ['tab' => 'proses'])],
+      ['Siap diunduh', $stats['issued'], 'Tersimpan di Arsip surat', 'download-success-18', 'green', MahasiswaUi::url('/archive')],
+      ['Perlu revisi', $revision, 'Perlu Anda perbaiki', 'edit-red-16', 'red', MahasiswaUi::url('/letters', ['tab' => 'revisi'])],
     ];
     $guide = [
-      ['doc-green-19', 'bg-[#ddf3e8]', 'Pilih jenis surat', 'Sesuaikan dengan kebutuhan Anda'],
-      ['edit-blue-19', 'bg-[#e1f1fd]', 'Lengkapi formulir', 'Data profil Anda terisi otomatis'],
-      ['download-success-19', 'bg-[#dff4e3]', 'Unduh surat', 'Tersedia setelah BAAK menerbitkan'],
+      ['doc-green-19', 'Pilih jenis surat', 'Sesuai kebutuhan Anda'],
+      ['edit-soft-16', 'Lengkapi formulir', 'Data profil terisi otomatis'],
+      ['download-green-16', 'Unduh surat', 'Tersedia setelah BAAK menerbitkan'],
     ];
   @endphp
 
   <x-baak.heading :title="'Halo, ' . $firstName" description="Ajukan surat akademik dan pantau statusnya di satu tempat">
-    <span class="flex items-center gap-2 rounded-[22px] bg-white px-[17px] py-[13px] text-[13px]/[18px] font-semibold shadow-baak-top">
+    <span class="hidden min-h-11 items-center gap-2 rounded-control border border-baak-border bg-white px-3.5 text-body font-semibold sm:flex">
       <x-baak.icon name="calendar-16" />{{ BaakUi::date($today, 'j F Y') }}
     </span>
   </x-baak.heading>
 
-  <section class="relative overflow-hidden rounded-[38px] bg-[linear-gradient(90deg,#1a644c_0%,#2f8f78_48%,#8fd0f2_100%)] text-white shadow-[0_18px_36px_-10px_#1f6f543d] xl:h-[200px]">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden xl:block">
-      <img src="{{ asset('images/baak/hero-glow.svg') }}" alt="" class="absolute -top-[300px] -right-[174px] max-w-none" />
-      <img src="{{ asset('images/baak/hero-motif.svg') }}" alt="" class="absolute -top-[62px] right-[273px] max-w-none" />
-    </div>
-
-    <div class="relative flex max-w-[600px] flex-col items-start gap-1.5 px-[30px] py-6">
-      <span class="rounded-xl bg-white/20 px-[11px] py-1 text-[11px]/[16px] font-semibold">Layanan surat akademik</span>
-      <h2 class="text-[24px]/[32px] font-bold tracking-[-0.4px] sm:text-[29px]/[37px]">Butuh surat dari kampus?</h2>
-      <p class="text-[14px]/[20px]">Pilih jenis surat, lengkapi formulir, lalu pantau prosesnya</p>
-      <a href="{{ MahasiswaUi::url('/letters/create') }}"
-        class="mt-1.5 inline-flex items-center gap-2 rounded-[20px] bg-white px-[18px] py-[11px] text-[13px]/[18px] font-semibold text-baak-green transition hover:bg-baak-soft">
+  @if($revision > 0)
+    <x-baak.hero urgent tag="Perlu tindakan Anda" :title="$revision . ' surat perlu diperbaiki'"
+      :text="$revised ? 'BAAK meminta perbaikan pada ' . $revised->title . ', ' . BaakUi::reference($revised) : 'Surat diproses lagi setelah Anda mengirim perbaikannya'">
+      <a href="{{ $revised ? MahasiswaUi::letterUrl($revised->id, 'edit') : MahasiswaUi::url('/letters', ['tab' => 'revisi']) }}" class="inline-flex min-h-11 items-center gap-2 rounded-control px-5 text-body font-semibold transition active:scale-[0.97] bg-white text-baak-green hover:bg-baak-soft">
+        <x-baak.icon name="edit-green-16" />Perbaiki sekarang
+      </a>
+      <a href="{{ MahasiswaUi::url('/letters/create') }}" class="inline-flex min-h-11 items-center gap-2 rounded-control px-5 text-body font-semibold transition border border-white/70 hover:bg-white/15">Ajukan surat lain</a>
+    </x-baak.hero>
+  @else
+    <x-baak.hero tag="Layanan surat akademik" title="Butuh surat dari kampus?" text="Pilih jenis surat, lengkapi formulir, lalu pantau prosesnya">
+      <a href="{{ MahasiswaUi::url('/letters/create') }}" class="inline-flex min-h-11 items-center gap-2 rounded-control px-5 text-body font-semibold transition active:scale-[0.97] bg-white text-baak-green hover:bg-baak-soft">
         <x-baak.icon name="plus-green-16" />Ajukan surat
       </a>
-    </div>
+      @if($total > 0)<span class="text-body font-medium">{{ $stats['issued'] }} dari {{ $total }} pengajuan sudah terbit</span>@endif
+    </x-baak.hero>
+  @endif
 
-    <div aria-hidden="true" class="absolute top-[107px] right-[278px] hidden h-0 w-[172px] xl:block">
-      <div class="relative flex h-[143px] w-[172px] -translate-y-1/2 -rotate-7 flex-col gap-2 rounded-[22px] bg-white/96 p-4 shadow-[0_12px_24px_-8px_#1f6f5440]">
-        <span class="flex items-center gap-2"><x-baak.icon name="logo-28" /><i class="h-2 flex-1 rounded-full bg-[#bfe0d1]"></i></span>
-        <i class="h-1.5 w-[140px] rounded-full bg-[#e2f1ea]"></i>
-        <i class="h-1.5 w-[118px] rounded-full bg-[#d3e9f8]"></i>
-        <i class="h-1.5 w-[128px] rounded-full bg-[#e2f1ea]"></i>
-        <span class="absolute right-4 bottom-4 rounded-full bg-[linear-gradient(135deg,#1f6f54,#3f9b86)] p-2"><x-baak.icon name="check-white-16" /></span>
-      </div>
-    </div>
-
-    <div class="relative mx-[30px] mb-6 flex items-center gap-3.5 rounded-[28px] border border-white/90 bg-white/62 px-[18px] py-4 text-baak-ink backdrop-blur-[18px] xl:absolute xl:top-6 xl:right-7 xl:m-0 xl:h-[152px] xl:w-[236px]">
-      <div class="relative size-[92px] shrink-0">
-        <x-baak.icon name="ring-track-92" />
-        <svg class="absolute inset-0 -rotate-90" width="92" height="92" viewBox="0 0 92 92" fill="none" aria-hidden="true">
-          <circle cx="46" cy="46" r="40.02" stroke="#1F6F54" stroke-width="11.96"
-            stroke-dasharray="{{ round($circumference * $percent / 100, 2) }} {{ round($circumference, 2) }}" />
-        </svg>
-        <strong class="absolute inset-0 grid place-items-center text-[20px]/[26px] font-bold">{{ $percent }}%</strong>
-      </div>
-      <div>
-        <p class="text-[17px]/[23px] font-bold">{{ $stats['issued'] }} dari {{ $total }}</p>
-        <p class="mt-0.5 text-[12px]/[17px] text-baak-menu">pengajuan Anda sudah terbit</p>
-      </div>
-    </div>
-  </section>
-
-  <div class="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-    @foreach($cards as [$label, $value, $hint, $icon, $color])
-      <div class="flex flex-col gap-1.5 rounded-[28px] border border-white px-[18px] py-4 shadow-baak-card {{ $color }}">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[13px]/[18px] font-semibold text-baak-menu">{{ $label }}</span>
-          <span class="rounded-full bg-white p-[9px]"><x-baak.icon :name="$icon" /></span>
-        </div>
-        <strong class="text-[32px]/[38px] font-bold">{{ $value }}</strong>
-        <span class="text-[12px]/[17px] text-baak-muted">{{ $hint }}</span>
-      </div>
+  <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    @foreach($cards as [$label, $value, $hint, $icon, $tone, $href])
+      <x-baak.stat :label="$label" :value="$value" :hint="$hint" :icon="$icon" :tone="$tone" :href="$href" />
     @endforeach
   </div>
 
-  <div class="grid items-stretch gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px]">
-    <section class="rounded-[30px] bg-white pt-[15px] pb-2 shadow-baak-card">
-      <div class="flex flex-wrap items-center justify-between gap-2 px-5">
+  <div class="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-4">
+    <section class="min-w-0 rounded-card border border-baak-border bg-white px-4 pt-4 pb-1.5 sm:px-5 xl:col-span-3">
+      <div class="mb-2 flex items-center justify-between gap-3">
         <div>
-          <h2 class="text-[18px]/[25px] font-bold">Pengajuan saya</h2>
-          <p class="mt-0.5 text-[13px]/[18px] text-baak-muted">Status terbaru surat Anda</p>
+          <h2 class="text-title font-bold">Pengajuan saya</h2>
+          <p class="text-body text-baak-muted">Status terbaru surat Anda</p>
         </div>
-        <a href="{{ MahasiswaUi::url('/letters') }}"
-          class="inline-flex items-center gap-2 rounded-[17px] bg-baak-soft px-[13px] py-[7px] text-[12px]/[17px] font-semibold text-baak-green transition hover:bg-[#d3ecdf]">
-          Lihat semua<x-baak.icon name="arrow-green-13" />
-        </a>
+        <x-baak.button :href="MahasiswaUi::url('/letters')" icon-end="arrow-green-13" class="!px-3.5">Lihat semua</x-baak.button>
       </div>
-      <ul class="mt-2.5 px-5">
+      <ul>
         @forelse($recentLetters as $item)
-          @php
-            $status = BaakUi::status($item->status);
-            [$circle, $icon] = $rowStyles[$status] ?? ['bg-[#fff2d6]', 'doc-amber-17'];
-          @endphp
-          <li class="border-b border-[#e6f1ec] last:border-0">
-            <a href="{{ MahasiswaUi::letterUrl($item->id) }}" class="flex items-center gap-3 py-[9px] hover:bg-baak-row">
-              <span class="rounded-full p-[9.5px] {{ $circle }}"><x-baak.icon :name="$icon" /></span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[14px]/[19px] font-semibold">{{ $item->title }}</span>
-                <span class="block truncate text-[12px]/[17px] text-baak-muted">{{ BaakUi::reference($item) }}</span>
-              </span>
-              <span class="w-24 shrink-0"><x-baak.badge :label="$status" /></span>
-              <span class="hidden w-[50px] shrink-0 text-[12px]/[17px] text-baak-muted sm:block">{{ BaakUi::date($item->created_at) }}</span>
-              <x-baak.icon name="chevron-gray-14" />
-            </a>
-          </li>
+          <x-baak.letter-row :href="MahasiswaUi::letterUrl($item->id)" :title="$item->title" :caption="BaakUi::reference($item)"
+            :status="BaakUi::status($item->status)" :date="BaakUi::date($item->created_at)" />
         @empty
-          <li class="py-10 text-center text-[13px]/[18px] text-baak-muted">Belum ada pengajuan. Mulai dari tombol Ajukan surat.</li>
+          <li class="py-10 text-center text-body text-baak-muted">Belum ada pengajuan. Mulai dari tombol Ajukan surat.</li>
         @endforelse
       </ul>
     </section>
 
-    <section class="flex flex-col gap-3.5 rounded-[30px] bg-white px-[21px] py-[15px] shadow-baak-card">
-      <div>
-        <h2 class="text-[18px]/[25px] font-bold">Cara pengajuan</h2>
-        <p class="mt-0.5 text-[13px]/[18px] text-baak-muted">Tiga langkah mendapatkan surat</p>
-      </div>
-      <ol class="flex flex-col gap-3.5">
-        @foreach($guide as [$icon, $color, $title, $description])
+    <section class="rounded-card border border-baak-border bg-white px-4 py-4 sm:px-5">
+      <h2 class="text-title font-bold">Cara pengajuan</h2>
+      <p class="text-body text-baak-muted">Tiga langkah mendapatkan surat</p>
+      <ol class="mt-4 flex flex-col gap-4.5">
+        @foreach($guide as [$icon, $title, $description])
           <li class="flex items-center gap-3">
-            <span class="grid size-[42px] shrink-0 place-items-center rounded-full {{ $color }}"><x-baak.icon :name="$icon" /></span>
+            <span class="grid size-10 shrink-0 place-items-center rounded-control bg-baak-soft"><x-baak.icon :name="$icon" /></span>
             <div>
-              <p class="text-[14px]/[19px] font-semibold">{{ $title }}</p>
-              <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">{{ $description }}</p>
+              <p class="text-body font-semibold">{{ $title }}</p>
+              <p class="mt-0.5 text-note text-baak-muted">{{ $description }}</p>
             </div>
           </li>
         @endforeach
