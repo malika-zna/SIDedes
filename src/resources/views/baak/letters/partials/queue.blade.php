@@ -13,7 +13,7 @@
   $tabs = [
     'Menunggu' => "Menunggu ({$stats['pending']})",
     'Perlu revisi' => "Perlu revisi ({$stats['revision']})",
-    'Diverifikasi' => 'Diverifikasi',
+    'Diverifikasi' => "Diverifikasi ({$stats['processing']})",
   ];
   $queueUrl = fn(array $query = []) => BaakUi::url('/letters', $query + [
     'status' => $tab,
@@ -64,11 +64,11 @@
         <td>
           <span class="flex items-center gap-2">
             <span class="truncate">{{ $item->applicant_name }}</span>
-            @if(!empty($item->is_resubmitted))
+            @if(!empty($item->is_resubmitted) && $tab === 'Menunggu')
               <a href="{{ $queueUrl(['sub' => 'resubmitted']) }}" title="Tampilkan yang dikirim ulang saja"><x-baak.badge label="Dikirim ulang" class="!px-[7px] !py-[3px]" /></a>
             @endif
           </span>
-          @if(!empty($item->resubmitted_at))
+          @if(!empty($item->is_resubmitted) && !empty($item->resubmitted_at) && $tab === 'Menunggu')
             <span class="mb-2 block text-[11px]/[16px] font-medium">{{ BaakUi::date($item->resubmitted_at, 'j M Y, H.i') }} WIB</span>
           @endif
         </td>

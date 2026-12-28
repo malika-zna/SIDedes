@@ -4,6 +4,7 @@
   'bg-[#f0f8fe]' => $tone === 'blue',
   'bg-baak-head' => $tone === 'green',
   'bg-[#eef9f0]' => $tone === 'success',
+  'bg-[#fff9ec]' => $tone === 'amber',
 ])>
   <x-baak.icon :name="$icon" />
   <div class="min-w-0 text-[12px]/[17px]">

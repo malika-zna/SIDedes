@@ -159,7 +159,7 @@ class PortalUserSeeder extends Seeder
         'name' => 'Ns. Hendra Wijaya, M.Kep.',
         'nidn_nip' => '0715048201',
         'position' => 'Wakil Ketua III Bidang Kemahasiswaan',
-        'institution' => 'STIKES Malang',
+        'institution' => 'STIKes Kendedes Malang',
         'prodi' => null,
         'is_active' => true,
       ],
@@ -168,13 +168,26 @@ class PortalUserSeeder extends Seeder
         'name' => 'Dr. Ratna Kusuma, S.Kep., Ns., M.Kep.',
         'nidn_nip' => '0720097902',
         'position' => 'Ketua Program Studi S1 Keperawatan',
-        'institution' => 'STIKES Malang',
+        'institution' => 'STIKes Kendedes Malang',
         'prodi' => 'S1 Keperawatan',
+        'is_active' => true,
+      ],
+      [
+        'role_key' => 'KETUA',
+        'name' => 'Nama Ketua (contoh)',
+        'nidn_nip' => '0700000000',
+        'position' => 'Ketua STIKes Kendedes Malang',
+        'institution' => 'STIKes Kendedes Malang',
+        'prodi' => null,
         'is_active' => true,
       ],
     ];
 
     foreach ($officials as $official) {
+      // Nama yang sudah diisi Admin tidak ditimpa data contoh.
+      if (DB::table('officials')->where('role_key', $official['role_key'])->where('prodi', $official['prodi'])->exists()) {
+        continue;
+      }
       DB::table('officials')->updateOrInsert(
         [
           'role_key' => $official['role_key'],

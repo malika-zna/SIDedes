@@ -60,7 +60,7 @@ final class MahasiswaSampleData
       $letters[$index]->valid_for = $valid;
       $letters[$index]->signature = $signature;
       $letters[$index]->issued_at = self::at($day, 11, 30);
-      $letters[$index]->number = sprintf('%03d/%s/STIKES/2026', $sequence, $letters[$index]->category);
+      $letters[$index]->number = LetterTemplate::number($letters[$index]->category, $sequence, self::at($day, 11, 30));
     }
 
     return $letters;

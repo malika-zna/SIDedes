@@ -4,6 +4,7 @@
   @php
     use App\Support\BaakSampleData;
     use App\Support\BaakUi;
+    use App\Support\Settings;
     use Illuminate\Support\Carbon;
 
     $isPreview = BaakUi::isPreview();
@@ -12,7 +13,7 @@
     $all = collect($letters)->filter(fn($item) => !empty($item->issued_at))->map(function ($item) use ($soon) {
       $data = BaakUi::letter($item);
       $issued = $item->issued_at instanceof Carbon ? $item->issued_at->copy() : Carbon::parse($item->issued_at, 'UTC');
-      $keepUntil = $issued->copy()->addYears(5);
+      $keepUntil = $issued->copy()->addYears(Settings::retention());
 
       return (object) [
         'id' => $item->id,
@@ -42,18 +43,18 @@
   @endphp
 
   <x-baak.heading title="Arsip akademik" description="Cari kembali surat mahasiswa dan alumni tanpa membuka arsip fisik">
-    <x-baak.button icon="download-green-16" data-unavailable="Unduh rekap belum tersedia">Unduh rekap</x-baak.button>
+    <x-baak.button :href="$isPreview ? '#' : route('archive.export')" icon="download-green-16">Unduh rekap</x-baak.button>
   </x-baak.heading>
 
   <div class="grid gap-3.5 sm:grid-cols-3">
     <x-baak.stat label="Surat diarsipkan" :value="$all->count()" icon="box-green-16" tone="soft" />
     <x-baak.stat label="Masa simpan hampir habis" :value="$all->where('expiring', true)->count()" icon="clock-amber-16" tone="amber" />
-    <x-baak.stat label="Cadangan data terakhir" :value="$isPreview ? BaakUi::date(BaakSampleData::today()) : '—'" icon="shield-success-16" tone="green" />
+    <x-baak.stat label="Cadangan data terakhir" :value="BaakUi::date($isPreview ? BaakSampleData::today() : $backup?->at)" icon="shield-success-16" tone="green" />
   </div>
 
   <x-baak.card class="overflow-hidden">
     <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
-      <x-baak.section-title title="Surat tersimpan" description="Arsip disimpan selama 5 tahun sejak tanggal terbit" />
+      <x-baak.section-title title="Surat tersimpan" :description="'Arsip disimpan selama ' . Settings::retention() . ' tahun sejak tanggal terbit'" />
       <div class="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Jenis pemohon" class="flex flex-wrap gap-2">
           @foreach($kinds as $value => $label)

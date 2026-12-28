@@ -4,7 +4,7 @@
   @php
     $questions = [
       ['Berapa lama surat saya selesai?', 'Biasanya 1–2 hari kerja setelah pengajuan lengkap. Bisa lebih lama jika penanda tangan sedang tidak di tempat. Pantau perkembangannya di Pengajuan saya.'],
-      ['Kapan harus mengajukan Surat Pengantar Ijin Penelitian?', 'Ajukan sebelum turun ke lapangan agar tanggal surat sesuai dengan jadwal penelitian. Tanyakan juga ke pembimbing instansi mana saja yang perlu menerima surat atau tembusan.'],
+      ['Kapan harus mengajukan Surat Izin Penelitian?', 'Ajukan sebelum turun ke lapangan agar tanggal surat sesuai dengan jadwal penelitian. Tanyakan juga ke pembimbing instansi mana saja yang perlu menerima surat atau tembusan.'],
       // Jawaban di bawah ini belum ada di desain dan perlu disetujui BAAK.
       ['Bagaimana jika instansi meminta tanda tangan basah?', 'Tulis kebutuhan tersebut pada kolom Keterangan tambahan saat mengajukan surat, lalu hubungi loket BAAK untuk pengambilannya.'],
       ['Bagaimana memperbaiki data yang salah?', 'Jika status pengajuan Perlu revisi, buka pengajuan tersebut lalu pilih Perbaiki pengajuan. Jika data profil yang salah, hubungi BAAK sebelum mengajukan surat.'],

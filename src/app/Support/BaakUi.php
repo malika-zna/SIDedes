@@ -6,7 +6,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/** Helper tampilan untuk halaman BAAK (tautan, tanggal, dan bentuk data surat). */
+/** Helper tampilan bersama (tautan, tanggal, dan bentuk data surat). */
 final class BaakUi
 {
   public static function isPreview(): bool
@@ -14,11 +14,17 @@ final class BaakUi
     return request()->is('preview/*');
   }
 
-  public static function url(string $path, array $query = [], string $role = 'BAAK'): string
+  /** Peran yang sedang membuka halaman. Pada /preview diambil dari ?role=. */
+  public static function role(): string
+  {
+    return self::isPreview() ? strtoupper((string) request()->query('role', 'MAHASISWA')) : (string) auth()->user()?->role;
+  }
+
+  public static function url(string $path, array $query = [], ?string $role = null): string
   {
     if (self::isPreview()) {
       $path = '/preview' . ($path === '/' ? '/dashboard' : $path);
-      $query = ['role' => $role] + $query;
+      $query = ['role' => $role ?? self::role()] + $query;
     }
     $query = array_filter($query, fn($value) => $value !== null && $value !== '');
 
@@ -35,7 +41,13 @@ final class BaakUi
   /** Halaman tujuan saat sebuah surat dibuka dari daftar. */
   public static function openUrl(object $letter): string
   {
-    return self::letterUrl($letter->id, ($letter->status ?? '') === 'Terbit' ? 'published' : 'verify');
+    $issued = ($letter->status ?? '') === 'Terbit';
+
+    return match (self::role()) {
+      'BAAK' => self::letterUrl($letter->id, $issued ? 'published' : 'verify'),
+      'HRD' => self::letterUrl($letter->id, $issued ? 'hrd-published' : 'hrd-review'),
+      default => self::url("/letters/{$letter->id}"),
+    };
   }
 
   public static function status(?string $status): string
@@ -75,7 +87,7 @@ final class BaakUi
   {
     $data = $letter->details_data ?? [];
     $name = $data['student_name'] ?? $letter->applicant_name ?? '—';
-    $nim = $data['student_nim'] ?? null;
+    $nim = $data['student_nim'] ?? $data['employee_id'] ?? null;
     $title = $letter->title ?? 'Surat Akademik';
     $detail = trim((string) ($letter->detail ?? ''));
 
@@ -91,10 +103,15 @@ final class BaakUi
       'applicant' => $nim ? "{$name}, {$nim}" : $name,
       'prodi' => $data['prodi'] ?? '—',
       'semester' => $data['semester'] ?? '—',
+      'unit' => $data['unit'] ?? '—',
+      'position' => $data['position'] ?? '—',
+      'category' => $letter->category ?? '',
       'purpose' => $letter->purpose ?? '—',
       'recipient' => $letter->recipient ?? $data['recipient'] ?? '—',
-      'detail' => $detail === '' ? '—' : $detail,
-      'previous_detail' => $letter->previous_detail ?? null,
+      'previous_recipient' => $letter->previous_recipient ?? null,
+      'detail' => in_array($detail, ['', '-'], true) ? '—' : $detail,
+      'previous_detail' => ($letter->previous_detail ?? null) === '-' ? '—' : ($letter->previous_detail ?? null),
+      'extra' => self::extraFields($letter->category ?? '', $data),
       'note' => $letter->note ?? null,
       'resubmitted' => !empty($letter->is_resubmitted),
       'resubmitted_at' => $letter->resubmitted_at ?? null,
@@ -105,8 +122,32 @@ final class BaakUi
       'previous_warning' => $letter->previous_warning ?? null,
       'checked_at' => $letter->checked_at ?? null,
       'issuer' => $letter->issuer ?? null,
+      'signature' => $letter->signature ?? null,
+      'picked_up_at' => $letter->picked_up_at ?? null,
       'letter_purpose' => $letter->letter_purpose ?? null,
     ];
+  }
+
+  /** Isian khusus tiap jenis surat yang perlu ikut diperiksa petugas. */
+  private static function extraFields(string $category, array $data): array
+  {
+    $labels = match ($category) {
+      'AK' => ['ttl' => 'Tempat, tanggal lahir', 'department' => 'Jurusan', 'active_date' => 'Aktif sejak'],
+      'AKT' => ['class_name' => 'Kelas', 'academic_year' => 'Tahun akademik', 'parent_name' => 'Nama orang tua', 'parent_nip' => 'NIP orang tua', 'parent_rank' => 'Golongan / pangkat', 'parent_institution' => 'Instansi orang tua'],
+      'PP' => ['execution_month' => 'Bulan pelaksanaan', 'copies' => 'Tembusan tambahan'],
+      'SKA' => ['academic_year' => 'Tahun akademik lulus', 'gender' => 'Jenis kelamin', 'ttl' => 'Tempat, tanggal lahir', 'nik' => 'No. KTP', 'address' => 'Alamat'],
+      default => $category !== '' && LetterTemplate::book($category) === 'AKD'
+        ? array_diff_key(LetterForm::labels(LetterTemplate::detailKeys($category)), array_flip(['student_name', 'student_nim', 'prodi', 'semester', 'recipient']))
+        : [],
+    };
+    $fields = [];
+    foreach ($labels as $key => $label) {
+      if (filled($data[$key] ?? null)) {
+        $fields[$label] = $key === 'active_date' ? LetterTemplate::longDate($data[$key]) : $data[$key];
+      }
+    }
+
+    return $fields;
   }
 
   public static function search(Collection $rows, string $term, array $fields): Collection

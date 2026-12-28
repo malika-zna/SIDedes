@@ -9,6 +9,7 @@
     'section' => 'Surat akademik',
     'role' => 'BAAK',
     'account' => 'Petugas BAAK',
+    'alert' => $pending > 0,
     'notice' => $pending > 0 ? "{$pending} pengajuan menunggu verifikasi" : 'Tidak ada pengajuan yang menunggu',
     'noticeLink' => ['Buka antrean', BaakUi::url('/letters')],
     'menu' => [

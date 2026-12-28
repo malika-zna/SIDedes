@@ -22,8 +22,6 @@ final class BaakSampleData
   private const CODES = [
     'Surat Aktif Kuliah' => '2.3/SKT',
     'Surat Izin Penelitian' => '2.1/AKD',
-    'Surat Pengantar Praktik' => '2.1/AKD',
-    'Surat Keterangan Lulus' => '2.3/SKT',
     'Surat Keterangan Alumni' => '5/KMH',
     'Surat Aktif Kuliah (Tunjangan)' => '2.3/KMH',
   ];
@@ -35,38 +33,24 @@ final class BaakSampleData
 
   public static function stats(): array
   {
-    return ['total' => 48, 'pending' => 12, 'revision' => 5, 'processing' => 0, 'issued' => 31];
+    return ['total' => 18, 'pending' => 4, 'revision' => 2, 'processing' => 0, 'issued' => 12];
   }
 
   public static function categoryTotals(): array
   {
-    return ['Surat Aktif Kuliah' => 22, 'Surat Pengantar Praktik' => 14, 'Surat Rekomendasi' => 7, 'Jenis lainnya' => 5];
+    return ['Surat Izin Penelitian' => 9, 'Surat Aktif Kuliah' => 5, 'Surat Aktif Kuliah (Tunjangan)' => 2, 'Surat Keterangan Alumni' => 2];
   }
 
-  /** Pengajuan yang belum terbit: 12 menunggu, 5 perlu revisi, 3 diverifikasi. */
+  /** Pengajuan yang belum terbit: 4 menunggu, 2 perlu revisi. */
   public static function queue(bool $resubmitted = false): Collection
   {
     $rows = [
       [48, 'Surat Aktif Kuliah', 'Nadia Putri', 23, 'Menunggu'],
-      [47, 'Surat Pengantar Praktik', 'Rizky Mahendra', 23, 'Menunggu'],
-      [46, 'Surat Aktif Kuliah', 'Aulia Safitri', 23, 'Menunggu'],
-      [45, 'Surat Rekomendasi', 'Bagas Setiawan', 23, 'Menunggu'],
-      [44, 'Surat Aktif Kuliah', 'Putri Azzahra', 22, 'Menunggu'],
-      [43, 'Surat Keterangan Lulus', 'Fikri Ramadhan', 22, 'Menunggu'],
-      [42, 'Surat Rekomendasi', 'Intan Aprilia', 22, 'Perlu revisi'],
-      [41, 'Surat Aktif Kuliah', 'Galuh Pramesti', 22, 'Menunggu'],
-      [40, 'Surat Pengantar Praktik', 'Wahyu Hidayat', 22, 'Menunggu'],
-      [39, 'Surat Izin Penelitian', 'Nisa Rahmawati', 21, 'Menunggu'],
-      [38, 'Surat Aktif Kuliah', 'Aditya Nugraha', 21, 'Menunggu'],
-      [37, 'Surat Aktif Kuliah', 'Dewi Lestari', 21, 'Perlu revisi'],
-      [36, 'Surat Pengantar Praktik', 'Ilham Maulana', 21, 'Menunggu'],
-      [35, 'Surat Rekomendasi', 'Salsa Kirana', 20, 'Menunggu'],
-      [34, 'Surat Aktif Kuliah', 'Reza Pahlevi', 20, 'Perlu revisi'],
-      [33, 'Surat Pengantar Praktik', 'Mega Utami', 20, 'Diverifikasi'],
-      [32, 'Surat Aktif Kuliah', 'Yusuf Hakim', 19, 'Perlu revisi'],
-      [31, 'Surat Izin Penelitian', 'Tiara Anjani', 19, 'Diverifikasi'],
-      [30, 'Surat Aktif Kuliah', 'Hendra Gunawan', 18, 'Perlu revisi'],
-      [29, 'Surat Aktif Kuliah', 'Laras Ayu', 18, 'Diverifikasi'],
+      [47, 'Surat Izin Penelitian', 'Rizky Mahendra', 23, 'Menunggu'],
+      [46, 'Surat Izin Penelitian', 'Aulia Safitri', 23, 'Menunggu'],
+      [45, 'Surat Aktif Kuliah (Tunjangan)', 'Bagas Setiawan', 23, 'Menunggu'],
+      [42, 'Surat Aktif Kuliah (Tunjangan)', 'Intan Aprilia', 22, 'Perlu revisi'],
+      [37, 'Surat Izin Penelitian', 'Dewi Lestari', 21, 'Perlu revisi'],
     ];
 
     return collect($rows)->map(function (array $row) use ($resubmitted) {
@@ -90,25 +74,25 @@ final class BaakSampleData
     });
   }
 
-  /** 31 surat terbit pada Desember 2026: 4 menunggu diambil, 27 sudah diserahkan. */
+  /** 12 surat terbit pada Desember 2026: 2 menunggu diambil, 10 sudah diserahkan. */
   public static function issued(): Collection
   {
     $rows = [
       ['Surat Aktif Kuliah', 'Nadia Putri', 23, 'Elektronik', 'Siap diunduh'],
       ['Surat Izin Penelitian', 'Dian Maharani', 23, 'Basah', 'Menunggu diambil'],
-      ['Surat Keterangan Lulus', 'Bayu Nugroho', 22, 'Basah', 'Diambil 23 Des'],
-      ['Surat Pengantar Praktik', 'Siti Rahma', 22, 'Basah', 'Menunggu diambil'],
+      ['Surat Keterangan Alumni', 'Bayu Nugroho', 22, 'Basah', 'Diambil 23 Des'],
+      ['Surat Izin Penelitian', 'Siti Rahma', 22, 'Basah', 'Menunggu diambil'],
       ['Surat Keterangan Alumni', 'Yoga Pradana', 21, 'Elektronik', 'Dikirim lewat WA'],
       ['Surat Aktif Kuliah (Tunjangan)', 'Laras Ayu', 21, 'Basah', 'Diambil 22 Des'],
     ];
     $titles = array_keys(self::CODES);
-    for ($i = 6; $i < 31; $i++) {
+    for ($i = 6; $i < 12; $i++) {
       $day = max(1, 21 - intdiv($i, 2));
       $electronic = $i % 2 === 0;
       $rows[] = [
         $titles[$i % count($titles)], self::NAMES[$i % count(self::NAMES)], $day,
         $electronic ? 'Elektronik' : 'Basah',
-        in_array($i, [7, 9], true) ? 'Menunggu diambil' : ($electronic ? 'Siap diunduh' : 'Diambil ' . ($day + 1) . ' Des'),
+        $electronic ? 'Siap diunduh' : 'Diambil ' . ($day + 1) . ' Des',
       ];
     }
 
@@ -132,7 +116,7 @@ final class BaakSampleData
       [25, 'Surat Aktif Kuliah', 'Galih Saputra', '23104051', 'Reguler', '2026-12-19', 'PDF'],
       [19, 'Surat Keterangan Alumni', 'Rangga Wijaya', 'Alumni 2024', 'RPL', '2026-12-14', 'PDF'],
       [164, 'Surat Izin Penelitian', 'Melati Kusuma', '22104018', 'Reguler', '2025-11-12', 'PDF'],
-      [87, 'Surat Pengantar Praktik', 'Andi Firmansyah', '21104009', 'RPL', '2024-06-10', 'Hasil pindai'],
+      [87, 'Surat Izin Penelitian', 'Andi Firmansyah', '21104009', 'RPL', '2024-06-10', 'Hasil pindai'],
       [12, 'Surat Aktif Kuliah (Tunjangan)', 'Citra Ayuningtyas', 'Alumni 2024', 'Reguler', '2022-02-08', 'Hasil pindai'],
     ];
     $titles = array_keys(self::CODES);
@@ -176,39 +160,7 @@ final class BaakSampleData
   {
     $queue = self::queue();
 
-    return collect([$queue[0], $queue[1], $queue[6], self::issued()[2]]);
-  }
-
-  public static function templates(): Collection
-  {
-    $waket = ['Wakil Ketua III', 'Wakil Ketua III Bidang Kemahasiswaan'];
-    $prodi = ['Ka. Prodi', 'Ketua Program Studi'];
-    $student = ['Nama', 'NIM', 'Tempat, tanggal lahir', 'Program studi', 'Jurusan'];
-    $research = ['Nama', 'NIM', 'Program studi', 'Semester'];
-
-    return collect([
-      ['aktif-kuliah', 'Surat Aktif Kuliah', '2.3/SKT', $waket, 23, $student],
-      ['aktif-kuliah-tunjangan', 'Surat Aktif Kuliah (Tunjangan)', '2.3/KMH', $waket, 22, [...$student, 'Data orang tua']],
-      ['izin-penelitian', 'Surat Izin Penelitian', '2.1/AKD', $prodi, 22, $research],
-      ['pengantar-praktik', 'Surat Pengantar Praktik', '2.1/AKD', $prodi, 18, $research],
-      ['rekomendasi', 'Surat Rekomendasi', '2.3/SKT', $waket, 15, $student],
-      ['keterangan-lulus', 'Surat Keterangan Lulus', '2.3/SKT', $waket, 15, $student],
-      ['keterangan-alumni', 'Surat Keterangan Alumni', '5/KMH', $waket, 22, ['Nama', 'NIM', 'Tahun lulus', 'Program studi']],
-      ['cuti-akademik', 'Surat Cuti Akademik', '2.1/AKD', $prodi, 12, $research],
-      ['pindah-studi', 'Surat Pindah Studi', '2.1/AKD', $prodi, 10, $research],
-      ['berkelakuan-baik', 'Surat Berkelakuan Baik', '2.3/KMH', $waket, 8, $student],
-    ])->map(fn(array $row) => (object) [
-      'slug' => $row[0],
-      'name' => $row[1],
-      'code' => $row[2],
-      'signer' => $row[3][0],
-      'signer_full' => $row[3][1],
-      'updated_at' => Carbon::create(2026, 12, $row[4], 12, 0, 0, 'Asia/Jakarta'),
-      'fields' => $row[5],
-      'copies' => 'Waket II, Waket III, dan Arsip',
-      'editor' => 'Sari Wulandari',
-      'status' => 'Aktif',
-    ]);
+    return collect([$queue[0], $queue[1], $queue[4], self::issued()[2]]);
   }
 
   private static function number(int $sequence, string $title, Carbon $date): string
@@ -218,11 +170,11 @@ final class BaakSampleData
 
   private static function make(int $no, string $title, string $name, string $status, Carbon $created, ?Carbon $issued = null): object
   {
-    $practice = str_contains($title, 'Praktik') || str_contains($title, 'Penelitian');
+    $practice = str_contains($title, 'Penelitian');
 
     return (object) [
       'id' => sprintf('01941234-5678-7000-8000-%012d', $no),
-      'category' => '',
+      'category' => collect(LetterTemplate::defaults())->search(fn($t) => $t->name === $title) ?: 'AK',
       'title' => $title,
       'number' => null,
       'applicant_name' => $name,
@@ -244,7 +196,11 @@ final class BaakSampleData
         'student_nim' => $name === 'Nadia Putri' ? '23104027' : sprintf('23104%03d', $no % 900 + 30),
         'prodi' => 'S1 Keperawatan',
         'semester' => 7,
-      ],
+        'ttl' => 'Malang, 17 Agustus 2004',
+        'department' => 'Keperawatan',
+        'active_date' => '2026-08-24',
+        'academic_year' => '2026/2027',
+      ] + ($practice ? ['execution_month' => 'Januari 2027'] : []),
     ];
   }
 }

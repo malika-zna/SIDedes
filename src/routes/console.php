@@ -34,3 +34,16 @@ Artisan::command('sidedes:user {role} {email} {name} {--nim=} {--prodi=}', funct
     $this->info('Akun dibuat.');
     return 0;
 })->purpose('Buat akun SIDedes dari konsol server');
+
+Artisan::command('sidedes:backup', function () {
+    $this->info('Cadangan dibuat: ' . (App\Support\Backup::run() ?? 'sedang berjalan di proses lain'));
+})->purpose('Buat cadangan database di storage/app/backups');
+
+Artisan::command('sidedes:restore {file}', function () {
+    if (!$this->confirm('Seluruh data sekarang akan diganti dengan isi cadangan. Lanjutkan?')) {
+        return 1;
+    }
+    App\Support\Backup::restore($this->argument('file'));
+    $this->info('Data sudah dipulihkan.');
+    return 0;
+})->purpose('Pulihkan database dari berkas di storage/app/backups');

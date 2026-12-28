@@ -1,244 +1,136 @@
-@extends('layouts.sidedes', ['title' => 'Log aktivitas · SIDedes', 'breadcrumb' => 'Log aktivitas'])
+@extends('layouts.admin', ['breadcrumb' => 'Log aktivitas', 'active' => 'activity'])
 
 @section('content')
   @php
-    $isPreview = isset($previewUser);
-    $typeFilter = request()->query('type', 'all'); // 'all' | 'invite' | 'role'
-    $selectedId = request()->query('selected', $typeFilter === 'invite' ? 'ACT-02' : 'ACT-01');
+    use App\Support\AdminLog;
+    use App\Support\AdminUi;
+    use App\Support\BaakUi;
 
-    $baseUrl = $isPreview ? url('/preview/admin/activity') : url('/admin/activity');
-    $buildUrl = static fn(array $params): string => $baseUrl . '?' . http_build_query(
-      array_merge($isPreview ? ['role' => 'ADMIN'] : [], $params)
-    );
-
-    $allActivities = collect([
-      [
-        'id' => 'ACT-01',
-        'kind' => 'role',
-        'icon' => 'shield',
-        'title' => 'Peran pengguna diubah',
-        'category' => 'Peran & akses',
-        'actor_name' => 'Ayu Rahmawati',
-        'actor_role' => 'Admin',
-        'target_name' => 'Rafi Akbar',
-        'target_sub' => 'USR-0108',
-        'date' => '23 Desember 2026',
-        'detail_title' => 'Perubahan peran Rafi Akbar',
-        'reason' => 'Rafi berpindah tugas ke unit akademik.',
-        'panel_heading' => 'Pelaku dan akun terdampak',
-        'panel_second_label' => 'Akun terdampak',
-      ],
-      [
-        'id' => 'ACT-02',
-        'kind' => 'invite',
-        'icon' => 'users',
-        'title' => 'Undangan pengguna dikirim',
-        'category' => 'Undangan',
-        'actor_name' => 'Ayu Rahmawati',
-        'actor_role' => 'Admin',
-        'target_name' => 'Mira Anggraini',
-        'target_sub' => 'mira.anggraini@example.org',
-        'date' => '23 Desember 2026',
-        'detail_title' => 'Undangan Mira Anggraini',
-        'reason' => null,
-        'panel_heading' => 'Pelaku dan penerima',
-        'panel_second_label' => 'Penerima undangan',
-      ],
-    ]);
-
-    $activities = $typeFilter === 'all'
-      ? $allActivities
-      : $allActivities->where('kind', $typeFilter)->values();
-
-    $selected = $activities->firstWhere('id', $selectedId) ?? $activities->first();
+    $letters = $kind === 'surat';
+    $kinds = array_map(fn($item) => $item[0], AdminLog::KINDS) + ['surat' => 'Aktivitas surat'];
+    $all = collect($logs)->map(function ($log) {
+      $log->day = BaakUi::date($log->created_at, 'Y-m-d');
+      return $log;
+    });
+    $days = $all->pluck('created_at', 'day')->map(fn($time) => BaakUi::date($time, 'j F Y'));
+    $day = $days->has(request('tanggal')) ? request('tanggal') : '';
+    $visible = $day === '' ? $all : $all->where('day', $day)->values();
+    $rows = BaakUi::paginate($visible, 8);
+    $selected = $all->firstWhere('id', (int) request('pilih')) ?? $rows->first();
+    $pick = fn($log) => request()->fullUrlWithQuery(['pilih' => $log->id]) . '#rincian';
+    $inviteStatus = fn($log) => !empty($log->accepted_at) ? 'Sudah diterima' : 'Menunggu penerimaan';
+    $pill = 'cursor-pointer appearance-none rounded-[17.5px] border py-2 pr-[13px] pl-[35px] text-[12px]/[17px] font-semibold';
   @endphp
 
-  <div>
-    <p class="text-[11px] font-bold tracking-[.12em] text-[#6b21a8] uppercase">SIDEDES / ADMIN / LOG AKTIVITAS</p>
-    <h1 class="mt-1 text-[28px] leading-tight font-bold tracking-tight text-[#18181b]">Log aktivitas</h1>
-    <p class="mt-1 text-sm text-[#71717a]">
-      Tinjau siapa yang mengirim undangan atau mengubah hak akses, dan akun mana yang terdampak.
-    </p>
-  </div>
+  <x-baak.heading title="Log aktivitas" description="Tinjau siapa yang mengirim undangan atau mengubah hak akses, dan akun mana yang terdampak" />
 
-  {{-- Tabel Riwayat Aktivitas Admin --}}
-  <section class="mt-5 overflow-hidden rounded-xl border border-[#e5e7eb] bg-white">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-      <div>
-        <h2 class="text-base font-bold text-[#18181b]">Riwayat aktivitas Admin</h2>
-        <p class="mt-0.5 text-xs text-[#71717a]">
-          {{ match ($typeFilter) {
-    'invite' => 'Riwayat pengiriman undangan pengguna.',
-    'role' => 'Riwayat perubahan peran pengguna.',
-    default => 'Undangan pengguna dan perubahan peran.',
-  } }}
-        </p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <form method="GET" action="{{ $baseUrl }}">
-          @if ($isPreview)
-            <input type="hidden" name="role" value="ADMIN" />
-          @endif
-
-          <select name="type" onchange="this.form.submit()"
-            class="min-h-9 rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs font-semibold text-[#18181b] focus:border-[#6b21a8] focus:outline-none">
-            <option value="all" @selected($typeFilter === 'all')>&rsaquo; Semua jenis aktivitas</option>
-            <option value="invite" @selected($typeFilter === 'invite')>&rsaquo; Jenis: Undangan</option>
-            <option value="role" @selected($typeFilter === 'role')>&rsaquo; Jenis: Peran &amp; akses</option>
+  <x-baak.card class="overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-[18px] py-3.5">
+      <x-baak.section-title :title="$letters ? 'Riwayat aktivitas surat' : 'Riwayat aktivitas Admin'"
+        :description="$letters ? 'Pengajuan, pemeriksaan, penerbitan, dan unduhan surat' : 'Undangan, perubahan peran, konfigurasi, dan template surat'" />
+      <form method="GET" action="{{ request()->url() }}" class="flex flex-wrap gap-2">
+        @if(BaakUi::isPreview())<input type="hidden" name="role" value="ADMIN">@endif
+        <span class="relative inline-flex">
+          <x-baak.icon name="chevron-green-16" class="pointer-events-none absolute top-1/2 left-[13px] -translate-y-1/2" />
+          <select name="jenis" aria-label="Jenis aktivitas" onchange="this.form.submit()" class="{{ $pill }} {{ isset($kinds[$kind]) ? 'border-[#a9d8c4] bg-baak-soft text-baak-green' : 'border-baak-border bg-white' }}">
+            <option value="">Semua jenis aktivitas</option>
+            @foreach($kinds as $value => $label)<option value="{{ $value }}" @selected($kind === $value)>{{ $kind === $value ? "Jenis: {$label}" : $label }}</option>@endforeach
           </select>
-        </form>
-
-        <div
-          class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs font-medium text-[#52525b]">
-          @include('partials.icon', ['name' => 'file', 'size' => 14])
-          <span>23 Desember 2026</span>
-        </div>
-      </div>
+        </span>
+        <span class="relative inline-flex">
+          <x-baak.icon name="calendar-16" class="pointer-events-none absolute top-1/2 left-[13px] -translate-y-1/2" />
+          <select name="tanggal" aria-label="Tanggal" onchange="this.form.submit()" class="{{ $pill }} border-baak-border bg-white">
+            <option value="">Semua tanggal</option>
+            @foreach($days as $value => $label)<option value="{{ $value }}" @selected($day === $value)>{{ $label }}</option>@endforeach
+          </select>
+        </span>
+      </form>
     </div>
 
-    <div class="overflow-x-auto border-t border-[#f1f5f9]">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-[#f8fafc] text-[11px] font-semibold tracking-wider text-[#71717a] uppercase">
-          <tr>
-            <th class="px-5 py-3">Aktivitas</th>
-            <th class="px-5 py-3">Pelaku</th>
-            <th class="px-5 py-3">Akun terdampak</th>
-            <th class="px-5 py-3">Perubahan</th>
-            <th class="px-5 py-3 text-right">Tanggal</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-[#f1f5f9]">
-          @forelse ($activities as $activity)
-            @php
-              $isRowSelected = $selected && $selected['id'] === $activity['id'];
-              $rowUrl = $buildUrl(['type' => $typeFilter, 'selected' => $activity['id']]);
-            @endphp
-            <tr onclick="window.location.assign(@js($rowUrl))"
-              class="cursor-pointer transition {{ $isRowSelected ? 'bg-[#faf5ff]' : 'hover:bg-slate-50/70' }}">
-              <td class="px-5 py-3.5">
-                <div class="flex items-center gap-3">
-                  <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f3e8ff] text-[#6b21a8]">
-                    @include('partials.icon', ['name' => $activity['icon'], 'size' => 15])
-                  </span>
-                  <div>
-                    <div class="text-xs font-bold text-[#18181b]">{{ $activity['title'] }}</div>
-                    <div class="text-[11px] text-[#71717a]">{{ $activity['category'] }}</div>
-                  </div>
-                </div>
-              </td>
-              <td class="px-5 py-3.5">
-                <div class="text-xs font-bold text-[#18181b]">{{ $activity['actor_name'] }}</div>
-                <div class="text-[11px] text-[#71717a]">{{ $activity['actor_role'] }}</div>
-              </td>
-              <td class="px-5 py-3.5">
-                <div class="text-xs font-bold text-[#18181b]">{{ $activity['target_name'] }}</div>
-                <div class="text-[11px] text-[#71717a]">{{ $activity['target_sub'] }}</div>
-              </td>
-              <td class="px-5 py-3.5">
-                @if ($activity['kind'] === 'role')
-                  <div class="inline-flex items-center gap-1.5 text-xs font-bold">
-                    <span class="rounded-md bg-[#e0e7ff] px-2 py-0.5 text-[11px] text-[#3730a3]">HRD</span>
-                    <span class="text-[#71717a]" aria-hidden="true">&rarr;</span>
-                    <span class="rounded-md bg-[#f3e8ff] px-2 py-0.5 text-[11px] text-[#6b21a8]">BAAK</span>
-                  </div>
-                @else
-                  <div class="text-xs font-semibold text-[#18181b]">Undangan peran BAAK dikirim</div>
-                  <div class="text-[11px] text-[#71717a]">Menunggu penerimaan</div>
-                @endif
-              </td>
-              <td class="px-5 py-3.5 text-right text-xs text-[#52525b]">{{ $activity['date'] }}</td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="5" class="px-5 py-8 text-center text-xs text-[#71717a]">
-                Belum ada aktivitas untuk filter yang dipilih.
-              </td>
-            </tr>
-          @endforelse
-        </tbody>
-      </table>
-    </div>
+    <x-baak.table min-width="1000px" :columns="['Aktivitas' => null, 'Pelaku' => 165, $letters ? 'Pemohon' : 'Akun terdampak' => 220, $letters ? 'Surat' : 'Perubahan' => 225, 'Tanggal' => 130]"
+      :empty="$rows->isEmpty() ? 'Belum ada aktivitas' : null">
+      @foreach($rows as $log)
+        @php $isSelected = $selected && $log->id === $selected->id; @endphp
+        <tr @class(['!h-[68px]', 'bg-baak-row' => $isSelected])>
+          <td>
+            <a href="{{ $pick($log) }}" @if($isSelected) aria-current="true" @endif class="flex items-center gap-2.5">
+              <span class="shrink-0 rounded-[11px] bg-baak-soft p-2"><x-baak.icon :name="$letters ? 'doc-green-17' : AdminLog::KINDS[$log->kind][1]" class="size-[17px]" /></span>
+              <span class="min-w-0">
+                <span class="block truncate font-semibold text-baak-ink hover:underline">{{ $log->title }}</span>
+                <span class="mt-0.5 block text-[11px]/[16px]">{{ $letters ? 'Surat' : AdminLog::KINDS[$log->kind][0] }}</span>
+              </span>
+            </a>
+          </td>
+          <td><span class="block truncate font-semibold text-baak-ink">{{ $log->actor }}</span><span class="mt-0.5 block text-[11px]/[16px]">{{ AdminUi::label($log->actor_role) }}</span></td>
+          <td><span class="block truncate font-semibold text-baak-ink">{{ $log->subject }}</span><span class="mt-0.5 block truncate text-[11px]/[16px]">{{ $log->subject_detail }}</span></td>
+          <td>
+            @if($log->kind === 'role')
+              <span class="flex items-center gap-2"><x-baak.badge :label="AdminUi::label($log->before)" :tone="AdminUi::tone($log->before)" /><x-baak.icon name="arrow-muted-15" /><x-baak.badge :label="AdminUi::label($log->after)" :tone="AdminUi::tone($log->after)" /></span>
+            @elseif($log->kind === 'invite')
+              <span class="block text-[12px]/[17px] font-semibold text-baak-ink">Undangan peran {{ AdminUi::label($log->after) }} dikirim</span>
+              <span @class(['mt-0.5 block text-[11px]/[16px] font-medium', 'text-[#7c4a05]' => empty($log->accepted_at), 'text-[#24633a]' => !empty($log->accepted_at)])>{{ $inviteStatus($log) }}</span>
+            @elseif($log->before && $log->after && $log->before !== $log->after)
+              <span class="line-clamp-2 text-[12px]/[17px] font-semibold text-baak-ink">{{ $log->before }} menjadi {{ $log->after }}</span>
+            @else
+              <span class="block truncate text-[12px]/[17px] font-semibold text-baak-ink">{{ $log->after ?? 'Selesai' }}</span>
+            @endif
+          </td>
+          <td>{{ BaakUi::date($log->created_at, 'j F Y') }}</td>
+        </tr>
+      @endforeach
+    </x-baak.table>
+    <x-baak.pager :rows="$rows" noun="aktivitas" />
+  </x-baak.card>
 
-    <div class="flex items-center justify-between border-t border-[#f1f5f9] px-5 py-3 text-xs text-[#71717a]">
-      <span>
-        Menampilkan {{ $activities->count() }} aktivitas
-        @if ($typeFilter === 'invite')
-          undangan
-        @elseif ($typeFilter === 'role')
-          peran &amp; akses
-        @endif
-      </span>
-    </div>
-  </section>
-
-  {{-- Panel Rincian Aktivitas Terpilih --}}
-  @if ($selected)
-    <section class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <div class="rounded-xl border border-[#e5e7eb] bg-white p-5">
-        <p class="text-[11px] font-bold tracking-[.1em] text-[#6b21a8] uppercase">Rincian aktivitas terpilih</p>
-        <h3 class="mt-1 text-base font-bold text-[#18181b]">{{ $selected['detail_title'] }}</h3>
-
-        @if ($selected['kind'] === 'role')
-          <dl class="mt-4 space-y-3 text-xs">
-            <div class="flex items-center justify-between gap-4">
-              <dt class="text-[#71717a]">Sebelum</dt>
-              <dd class="rounded-md bg-[#e0e7ff] px-2.5 py-0.5 font-semibold text-[#3730a3]">HRD</dd>
-            </div>
-            <div class="flex items-center justify-between gap-4">
-              <dt class="text-[#71717a]">Sesudah</dt>
-              <dd class="rounded-md bg-[#f3e8ff] px-2.5 py-0.5 font-semibold text-[#6b21a8]">BAAK</dd>
-            </div>
-            <div class="border-t border-[#f1f5f9] pt-3">
-              <dt class="text-[#71717a]">Alasan perubahan</dt>
-              <dd class="mt-1 font-medium text-[#18181b]">{{ $selected['reason'] ?? '-' }}</dd>
-            </div>
-          </dl>
-        @else
-          <dl class="mt-4 space-y-3 text-xs">
-            <div class="flex items-center justify-between gap-4">
-              <dt class="text-[#71717a]">Peran yang ditetapkan</dt>
-              <dd class="rounded-md bg-[#f3e8ff] px-2.5 py-0.5 font-semibold text-[#6b21a8]">BAAK</dd>
-            </div>
-            <div class="flex items-center justify-between gap-4">
-              <dt class="text-[#71717a]">Status undangan</dt>
-              <dd class="rounded-full bg-[#fef3c7] px-2.5 py-0.5 font-semibold text-[#b45309]">Menunggu penerimaan</dd>
-            </div>
-            <div class="border-t border-[#f1f5f9] pt-3">
-              <dt class="text-[#71717a]">Email penerima</dt>
-              <dd class="mt-1 font-medium text-[#18181b]">{{ $selected['target_sub'] }}</dd>
-            </div>
-          </dl>
-        @endif
-      </div>
-
-      <div class="rounded-xl border border-[#e5e7eb] bg-white p-5">
-        <p class="text-[11px] font-bold tracking-[.1em] text-[#71717a] uppercase">Informasi pencatatan</p>
-        <h3 class="mt-1 text-base font-bold text-[#18181b]">{{ $selected['panel_heading'] }}</h3>
-
-        <dl class="mt-4 space-y-3 text-xs">
-          <div>
-            <dt class="text-[#71717a]">Pelaku</dt>
-            <dd class="mt-0.5 font-semibold text-[#18181b]">
-              {{ $selected['actor_name'] }} &middot; {{ $selected['actor_role'] }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-[#71717a]">{{ $selected['panel_second_label'] }}</dt>
-            <dd class="mt-0.5 font-semibold text-[#18181b]">
-              {{ $selected['kind'] === 'role'
-        ? "{$selected['target_name']} · {$selected['target_sub']}"
-        : $selected['target_name'] }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-[#71717a]">
-              Tanggal {{ $selected['kind'] === 'role' ? 'perubahan' : 'pengiriman' }}
-            </dt>
-            <dd class="mt-0.5 font-semibold text-[#18181b]">{{ $selected['date'] }}</dd>
-          </div>
+  @if($selected)
+    @php
+      $name = fn($value) => $selected->kind === 'role' ? AdminUi::label($value) : $value;
+      [$title, $side, $who, $when] = match ($selected->kind) {
+        'role' => ["Perubahan peran {$selected->subject}", 'Pelaku dan akun terdampak', 'Akun terdampak', 'Tanggal perubahan'],
+        'invite' => ["Undangan {$selected->subject}", 'Pelaku dan penerima', 'Penerima undangan', 'Tanggal pengiriman'],
+        'surat' => [$selected->after, 'Pelaku dan pemohon', 'Pemohon', 'Waktu'],
+        default => [$selected->title, 'Pelaku dan perubahan', 'Yang diubah', 'Tanggal perubahan'],
+      };
+      $box = 'rounded-[20px] px-3 py-2.5';
+    @endphp
+    <div id="rincian" class="grid scroll-mt-4 items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
+      <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
+        <p class="text-[12px]/[16px] font-semibold text-baak-green">Rincian aktivitas terpilih</p>
+        <h2 class="text-[19px]/[27px] font-bold break-words">{{ $title }}</h2>
+        <dl class="grid gap-3.5 sm:grid-cols-2">
+          @if($selected->kind === 'invite')
+            <div class="{{ $box }} bg-baak-head text-baak-green"><x-baak.field label="Peran yang ditetapkan">{{ AdminUi::label($selected->after) }}</x-baak.field></div>
+            <div class="{{ $box }} {{ empty($selected->accepted_at) ? 'bg-[#fff9ec] text-[#7c4a05]' : 'bg-[#eef9f0] text-[#24633a]' }}"><x-baak.field label="Status undangan">{{ $inviteStatus($selected) }}</x-baak.field></div>
+          @elseif($selected->kind === 'surat')
+            <div class="{{ $box }} bg-baak-box"><x-baak.field label="Aktivitas">{{ $selected->title }}</x-baak.field></div>
+            <div class="{{ $box }} bg-[#eef9f0]"><x-baak.field label="Nomor">{{ $selected->subject_detail }}</x-baak.field></div>
+          @else
+            <div class="{{ $box }} bg-baak-box"><x-baak.field label="Sebelum">{{ $name($selected->before) ?? 'Belum ada' }}</x-baak.field></div>
+            <div class="{{ $box }} bg-[#eef9f0]"><x-baak.field label="Sesudah">{{ $name($selected->after) ?? 'Selesai' }}</x-baak.field></div>
+          @endif
         </dl>
-      </div>
-    </section>
+        <div class="h-px bg-baak-line"></div>
+        <dl>
+          @if($selected->kind === 'role')
+            <x-baak.field label="Alasan perubahan">{{ $selected->note }}</x-baak.field>
+          @elseif($selected->kind === 'invite')
+            <x-baak.field label="Email penerima">{{ $selected->subject_detail }}</x-baak.field>
+          @elseif($selected->kind === 'surat')
+            <x-baak.button :href="BaakUi::url('/letters/' . $selected->letter_id)" icon="chevron-green-16">Lihat riwayat surat</x-baak.button>
+          @else
+            <x-baak.field label="Keterangan">{{ $selected->subject_detail ?? 'Tidak ada keterangan' }}</x-baak.field>
+          @endif
+        </dl>
+      </x-baak.card>
+      <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
+        <p class="text-[12px]/[16px] font-semibold text-baak-green">Informasi pencatatan</p>
+        <h2 class="text-[17px]/[24px] font-bold">{{ $side }}</h2>
+        <dl class="flex flex-col gap-[13px]">
+          <x-baak.field label="Pelaku">{{ $selected->actor }}, {{ AdminUi::label($selected->actor_role) }}</x-baak.field>
+          <x-baak.field :label="$who">{{ $selected->subject }}{{ $selected->kind === 'role' ? ", {$selected->subject_detail}" : '' }}</x-baak.field>
+          <x-baak.field :label="$when">{{ BaakUi::dateTime($selected->created_at) }}</x-baak.field>
+        </dl>
+      </x-baak.card>
+    </div>
   @endif
 @endsection

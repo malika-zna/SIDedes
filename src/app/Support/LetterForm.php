@@ -21,7 +21,7 @@ final class LetterForm
       'purposes' => ['Pemberkasan Kerja', 'Administrasi Alumni', 'Verifikasi Instansi'],
     ],
     'PP' => [
-      'name' => 'Surat Pengantar Ijin Penelitian',
+      'name' => 'Surat Izin Penelitian',
       'icon' => 'brief-green-19',
       'short' => 'Pengantar resmi untuk kegiatan penelitian, praktik, atau magang',
       'desc' => 'Surat pengantar resmi dari kampus untuk pelaksanaan penelitian atau praktik di instansi tujuan',
@@ -54,6 +54,7 @@ final class LetterForm
     'active_year' => 'Tahun akademik aktif',
     'recipient' => 'Penerima surat',
     'execution_month' => 'Bulan pelaksanaan',
+    'copies' => 'Tembusan tambahan (opsional)',
     'student_name' => 'Nama mahasiswa',
     'student_nim' => 'NIM',
     'gender' => 'Jenis kelamin',
@@ -81,6 +82,8 @@ final class LetterForm
   private const PLACEHOLDERS = [
     'recipient' => 'Contoh: Direktur RSUD / Kepala Dinas Kesehatan',
     'execution_month' => 'Contoh: Januari – Februari 2027',
+    'copies' => 'Contoh: Ketua RW 01 Kelurahan Polowijen',
+    'academic_year' => 'Contoh: 2024/2025',
     'ttl' => 'Contoh: Malang, 17 Agustus 2004',
     'nik' => '16 digit NIK',
     'address' => 'Alamat lengkap sesuai KTP / domisili',
@@ -94,12 +97,12 @@ final class LetterForm
   /** Urutan bagian: keperluan surat, data mahasiswa, lalu pejabat penanda tangan. */
   private const LAYOUT = [
     'SKA' => [
-      [...self::PURPOSE, ['purpose_category', 'active_year']],
-      [...self::STUDENT, ['student_name', 'student_nim', 'gender', 'ttl', 'nik', 'academic_year', 'address']],
+      [...self::PURPOSE, ['purpose_category', 'academic_year']],
+      [...self::STUDENT, ['student_name', 'student_nim', 'prodi', 'gender', 'ttl', 'nik', 'address']],
       [...self::WAKET, ['waket3_name', 'waket3_nidn']],
     ],
     'PP' => [
-      [...self::PURPOSE, ['purpose_category', 'active_year', 'recipient', 'execution_month']],
+      [...self::PURPOSE, ['purpose_category', 'active_year', 'recipient', 'execution_month', 'copies']],
       [...self::STUDENT, ['student_name', 'student_nim', 'prodi', 'academic_year']],
       ['Data Kaprodi', 'Pejabat penanda tangan surat, terisi otomatis', ['kaprodi_name', 'kaprodi_nim']],
     ],
@@ -115,8 +118,52 @@ final class LetterForm
     ],
   ];
 
+  /**
+   * Jenis surat yang bisa diajukan. Empat jenis bawaan ditambah template baru yang dibuat BAAK.
+   *
+   * @return array<string, array>
+   */
+  public static function types(bool $activeOnly = true): array
+  {
+    $types = [];
+    foreach (LetterTemplate::of('AKD', $activeOnly) as $code => $template) {
+      $types[$code] = ['name' => $template->name] + (self::TYPES[$code] ?? [
+        'icon' => 'doc-green-19',
+        'short' => $template->heading,
+        'desc' => 'Surat resmi dari kampus yang diterbitkan setelah pengajuan Anda diperiksa BAAK',
+        'example' => 'Sesuai kebutuhan Anda',
+        'unit' => 'BAAK memverifikasi pengajuan sebelum surat diterbitkan',
+        'purposes' => ['Keperluan Akademik', 'Keperluan Pekerjaan', 'Keperluan Lainnya'],
+      ]);
+    }
+
+    return $types;
+  }
+
+  /** Susunan formulir. Kolom baru yang ditambahkan BAAK di template ikut muncul di sini. */
+  private static function layout(string $code): array
+  {
+    $keys = LetterTemplate::detailKeys($code);
+    $template = LetterTemplate::find($code);
+    $official = $template?->signer === 'KAPRODI'
+      ? ['Data Kaprodi', 'Pejabat penanda tangan surat, terisi otomatis', ['kaprodi_name', 'kaprodi_nim']]
+      : [...self::WAKET, ['waket3_name', 'waket3_nidn']];
+    $layout = self::LAYOUT[$code] ?? array_values(array_filter([
+      [...self::PURPOSE, ['purpose_category', 'active_year', ...array_intersect(['recipient', 'execution_month'], $keys), ...($template?->layout === 'permohonan' ? ['copies'] : [])]],
+      [...self::STUDENT, ['student_name', 'student_nim']],
+      $template?->signer === 'KETUA' ? null : $official,
+    ]));
+    $shown = array_merge(...array_column($layout, 2));
+    foreach (array_diff($keys, $shown, $code === 'SKA' ? [] : ['academic_year']) as $key) {
+      $index = in_array($key, ['recipient', 'execution_month'], true) ? 0 : 1;
+      $layout[$index][2][] = $key;
+    }
+
+    return $layout;
+  }
+
   /** Kolom yang selalu diisi sendiri oleh mahasiswa. */
-  private const MANUAL = ['purpose_category', 'recipient', 'execution_month', 'parent_name', 'parent_nip', 'parent_rank', 'parent_institution'];
+  private const MANUAL = ['purpose_category', 'recipient', 'execution_month', 'copies', 'parent_name', 'parent_nip', 'parent_rank', 'parent_institution'];
 
   /**
    * Bagian formulir untuk satu jenis surat. Kolom profil dikunci bila datanya ada,
@@ -129,7 +176,9 @@ final class LetterForm
     return array_map(function (array $section) use ($code, $auto, $saved) {
       [$title, $description, $names] = $section;
       $fields = array_map(function (string $name) use ($code, $auto, $saved) {
-        $value = in_array($name, self::MANUAL, true) ? '' : trim((string) ($auto[$name] ?? ''));
+        // Surat alumni memuat tahun lulus, bukan tahun akademik yang sedang berjalan.
+        $graduation = $code === 'SKA' && $name === 'academic_year';
+        $value = $graduation || in_array($name, self::MANUAL, true) ? '' : trim((string) ($auto[$name] ?? ''));
 
         return (object) [
           'name' => $name,
@@ -140,7 +189,8 @@ final class LetterForm
             default => "details[{$name}]",
           },
           'key' => $name === 'purpose_category' ? $name : "details.{$name}",
-          'label' => self::LABELS[$name],
+          'label' => $graduation ? 'Tahun akademik lulus' : self::LABELS[$name],
+          'optional' => $name === 'copies',
           'locked' => $value !== '',
           'value' => $value !== '' ? $value : (string) old($name === 'purpose_category' ? $name : "details.{$name}", $saved[$name] ?? ''),
           'placeholder' => self::PLACEHOLDERS[$name] ?? '',
@@ -152,7 +202,7 @@ final class LetterForm
           },
           'options' => match ($name) {
             'gender' => ['Laki-laki', 'Perempuan'],
-            'purpose_category' => array_values(array_unique(array_filter([...self::TYPES[$code]['purposes'], $saved[$name] ?? '']))),
+            'purpose_category' => array_values(array_unique(array_filter([...(self::types(false)[$code]['purposes'] ?? []), $saved[$name] ?? '']))),
             default => [],
           },
         ];
@@ -164,7 +214,7 @@ final class LetterForm
         'fields' => $fields,
         'locked' => collect($fields)->every('locked', true),
       ];
-    }, self::LAYOUT[$code]);
+    }, self::layout($code));
   }
 
   /** Data otomatis dari profil mahasiswa, pejabat, dan tahun akademik aktif. */
@@ -196,10 +246,16 @@ final class LetterForm
       'waket3_name' => data_get($waket3, 'name', 'Ns. Hendra Wijaya, M.Kep.'),
       'waket3_nidn' => data_get($waket3, 'nidn_nip', '0715048201'),
       'waket3_position' => data_get($waket3, 'position', 'Wakil Ketua III Bidang Kemahasiswaan'),
-      'waket3_institution' => data_get($waket3, 'institution', 'STIKES Malang'),
+      'waket3_institution' => data_get($waket3, 'institution', LetterTemplate::CAMPUS),
       'kaprodi_name' => data_get($kaprodi, 'name', 'Dr. Ratna Kusuma, S.Kep., Ns., M.Kep.'),
       'kaprodi_nim' => data_get($kaprodi, 'nidn_nip', '0720097902'),
     ];
+  }
+
+  /** @return array<string, string> kolom => label */
+  public static function labels(array $keys): array
+  {
+    return array_intersect_key(self::LABELS, array_flip($keys));
   }
 
   /** Isian yang sudah dikirim, siap ditampilkan: [label => nilai]. */

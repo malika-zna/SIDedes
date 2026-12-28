@@ -26,18 +26,9 @@
         <x-baak.section-title title="Catatan BAAK" description="Catatan ini akan tampil pada detail pengajuan dan formulir perbaikan mahasiswa" />
 
         <div>
-          <label for="revision-field" class="text-[12px]/[17px] font-semibold">Bagian yang perlu diperbaiki</label>
-          <span class="relative mt-1.5 block">
-            <input id="revision-field" type="text" value="Keterangan tambahan" readonly
-              class="w-full rounded-[15px] border border-[#d5e6df] bg-baak-box px-3 py-[9px] pr-10 text-[14px]/[20px]" />
-            <x-baak.icon name="doc-green-15" class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" />
-          </span>
-        </div>
-
-        <div>
           <label for="revision-note" class="text-[12px]/[17px] font-semibold">Catatan untuk mahasiswa *</label>
           <textarea id="revision-note" @if(!$isPreview) name="note" @endif required maxlength="1000"
-            placeholder="Tuliskan bagian yang perlu dilengkapi"
+            placeholder="Contoh: Perbaiki kolom Ditujukan kepada. Tulis nama lengkap rumah sakit tujuan."
             class="mt-1.5 block min-h-[111px] w-full rounded-[18px] border border-[#2f8a6a] bg-white p-3 text-[14px]/[21px] placeholder:text-baak-muted">{{ old('note', $isPreview ? $sampleNote : '') }}</textarea>
         </div>
 

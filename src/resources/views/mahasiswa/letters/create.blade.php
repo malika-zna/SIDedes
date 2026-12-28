@@ -7,13 +7,13 @@
     use App\Support\MahasiswaUi;
 
     $isPreview = BaakUi::isPreview();
-    $types = LetterForm::TYPES;
+    $types = LetterForm::types();
     $auto = LetterForm::auto(auth()->user() ?? $previewUser, $waket3 ?? null, $kaprodi ?? null, $activeAcademicYear ?? null);
 
     // $source terisi saat mahasiswa memilih "Ajukan lagi dengan data ini" dari Arsip surat.
     $source = $source ?? null;
-    $selected = old('category', $source->category ?? 'SKA');
-    $selected = is_string($selected) && isset($types[$selected]) ? $selected : 'SKA';
+    $selected = old('category', $source->category ?? null);
+    $selected = is_string($selected) && isset($types[$selected]) ? $selected : array_key_first($types);
     $startAtForm = $errors->any() || old('category') !== null || $source;
     $yearId = data_get($activeAcademicYear ?? null, 'id');
   @endphp

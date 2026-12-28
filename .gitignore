@@ -14,6 +14,7 @@ src/public/build/
 src/public/hot/
 
 # Storage, cache, logs & uploads
+src/storage/app/
 src/storage/logs/*
 src/storage/framework/cache/*
 src/storage/framework/sessions/*
@@ -28,6 +29,7 @@ src/storage/framework/views/*
 docker/data/
 db_data/
 *.sql
+*.sql.gz
 *.sqlite
 *.sqlite3
 

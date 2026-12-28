@@ -1,6 +1,7 @@
 @props(['field', 'prefix' => '', 'named' => true])
 {{-- Satu kolom formulir dari App\Support\LetterForm. Kolom terkunci memakai ikon gembok. --}}
 @php
+  $required = empty($field->optional);
   $id = "{$prefix}-{$field->name}";
   $invalid = $errors->has($field->key);
   $control = \Illuminate\Support\Arr::toCssClasses([
@@ -12,8 +13,8 @@
     $invalid ? 'border-[#c4513f]' : 'border-[#e0e2e6]',
   ]);
 @endphp
-<div @class(['sm:col-span-2' => $field->type === 'textarea'])>
-  <label for="{{ $id }}" class="text-[12px]/[17px] font-semibold">{{ $field->label }}@if(!$field->locked) *@endif</label>
+<div @class(['sm:col-span-2' => $field->type === 'textarea' || $field->name === 'copies'])>
+  <label for="{{ $id }}" class="text-[12px]/[17px] font-semibold">{{ $field->label }}@if(!$field->locked && $required) *@endif</label>
   <div class="relative">
     @if($field->type === 'textarea')
       <textarea id="{{ $id }}" @if($named) name="{{ $field->input }}" @endif rows="2" required @readonly($field->locked) maxlength="500"
@@ -28,7 +29,7 @@
       <x-baak.icon name="chevron-down-15" class="pointer-events-none absolute top-1/2 right-[11px] -translate-y-1/2" />
     @else
       <input id="{{ $id }}" type="{{ $field->type === 'date' ? 'date' : 'text' }}" @if($named && $field->input) name="{{ $field->input }}" @endif
-        value="{{ $field->value }}" required @readonly($field->locked) placeholder="{{ $field->placeholder }}" @if($invalid) aria-invalid="true" @endif
+        value="{{ $field->value }}" @required($required) @readonly($field->locked) placeholder="{{ $field->placeholder }}" @if($invalid) aria-invalid="true" @endif
         class="{{ $control }}{{ $field->type === 'date' && $field->locked ? ' [&::-webkit-calendar-picker-indicator]:hidden' : '' }}" />
     @endif
     @if($field->locked)

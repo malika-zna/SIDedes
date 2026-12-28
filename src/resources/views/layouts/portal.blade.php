@@ -1,4 +1,4 @@
-{{-- Kerangka halaman desain hijau, dipakai layouts/baak dan layouts/mahasiswa lewat $portal --}}
+{{-- Kerangka halaman desain hijau, dipakai layouts/baak, mahasiswa, hrd, dan admin lewat $portal --}}
 @php
   $isPreview = App\Support\BaakUi::isPreview();
   $user = auth()->user() ?? ($previewUser ?? null);
@@ -33,12 +33,12 @@
         @php $isActive = $active === $key; @endphp
         <a href="{{ $href }}" @if($isActive) aria-current="page" @endif
           @class([
-            'flex items-center gap-[11px] rounded-[21px] px-[11px] py-3 text-[13px]/[17px] transition',
+            'flex items-center gap-2.5 rounded-[21px] px-2.5 py-3 text-[13px]/[17px] transition',
             'bg-baak-green font-bold text-white' => $isActive,
             'font-medium text-baak-menu hover:bg-baak-box' => !$isActive,
           ])>
           <x-baak.icon :name="$icon" @class(['brightness-0 invert' => $isActive]) />
-          <span class="flex-1">{{ $label }}</span>
+          <span class="flex-1 tracking-[-0.2px] whitespace-nowrap">{{ $label }}</span>
           @if($isActive)<x-baak.icon name="chevron-white-14" />@endif
         </a>
       @endforeach
@@ -79,6 +79,7 @@
           <summary aria-label="Notifikasi"
             class="cursor-pointer list-none rounded-[22px] bg-white p-[13px] shadow-baak-top [&::-webkit-details-marker]:hidden">
             <x-baak.icon name="bell-18" />
+            @if($portal['alert'] ?? false)<span class="absolute top-2.5 right-2.5 size-2 rounded-full bg-[#d97706] ring-2 ring-white"></span>@endif
           </summary>
           <div class="absolute right-0 z-20 mt-2 w-64 rounded-[22px] border border-baak-border bg-white p-4 text-[13px]/[18px] shadow-baak-card">
             <p class="font-bold">Notifikasi</p>
@@ -148,6 +149,19 @@
         menuButton.setAttribute('aria-expanded', String(open));
       }
 
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2600);
+      }
+
+      // Formulir petugas di /preview hanya contoh, jadi tidak dikirim.
+      document.querySelectorAll('[data-preview-form]').forEach((form) => form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        showToast('Mode pratinjau. Login untuk mengirim formulir.');
+      }));
+
       menuButton.addEventListener('click', () => setMenu(true));
       backdrop.addEventListener('click', () => setMenu(false));
 
@@ -157,12 +171,7 @@
         });
 
         const pending = event.target.closest('[data-unavailable]');
-        if (pending) {
-          toast.textContent = pending.dataset.unavailable;
-          toast.classList.remove('opacity-0');
-          clearTimeout(toastTimer);
-          toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2600);
-        }
+        if (pending) showToast(pending.dataset.unavailable);
       });
 
       document.addEventListener('keydown', (event) => {

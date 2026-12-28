@@ -9,7 +9,7 @@
     $isPreview = BaakUi::isPreview();
     $data = BaakUi::letter($letter);
     $draft = $data->status === 'Draft';
-    $code = isset(LetterForm::TYPES[$letter->category]) ? $letter->category : 'AK';
+    $code = isset(LetterForm::types(false)[$letter->category]) ? $letter->category : 'AK';
     $auto = LetterForm::auto(auth()->user() ?? $previewUser, $waket3 ?? null, $kaprodi ?? null, $activeAcademicYear ?? null);
     $sections = LetterForm::sections($code, $auto, ($letter->details_data ?? []) + ['purpose_category' => $letter->purpose]);
   @endphp

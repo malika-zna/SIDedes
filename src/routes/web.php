@@ -1,11 +1,20 @@
 <?php
 
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LetterController;
+use App\Http\Controllers\TemplateController;
+use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\AuthenticatedPortal;
+use App\Support\AdminSampleData;
 use App\Support\BaakSampleData;
+use App\Support\LetterTemplate;
 use App\Support\MahasiswaSampleData;
+use App\Support\Officials;
+use App\Support\PortalSampleData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
@@ -23,24 +32,9 @@ if (app()->environment('local')) {
       return (object) ($users[$role] ?? $users['MAHASISWA']);
     };
 
-    $categories = [
-      'AK' => ['name' => 'Surat Aktif Kuliah'],
-      'PP' => ['name' => 'Surat Pengantar Ijin Penelitian'],
-      'SA' => ['name' => 'Surat Keterangan Alumni'],
-    ];
+    $isRole = fn(Request $r, string $role) => $getPreviewUser($r)->role === $role;
 
-    $recentLetters = collect([
-      (object) ['id' => '01941234-5678-7000-8000-000000000001', 'category' => 'AK', 'type' => 'AK', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-048', 'applicant_name' => 'Nadia Putri', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'status' => 'Menunggu', 'created_at' => now()],
-      (object) ['id' => '01941234-5678-7000-8000-000000000002', 'category' => 'PP', 'type' => 'PP', 'title' => 'Surat Pengantar Ijin Penelitian', 'number' => 'AKD-2026-042', 'applicant_name' => 'Rizky Mahendra', 'purpose' => 'Praktik Klinik', 'recipient' => 'RSUD Saiful Anwar', 'detail' => 'Praktik Klinik Keperawatan', 'status' => 'Diverifikasi', 'created_at' => now()->subDay()],
-      (object) ['id' => '01941234-5678-7000-8000-000000000003', 'category' => 'IP', 'type' => 'IP', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-036', 'applicant_name' => 'Intan Aprilia', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'note' => 'Tambahkan nama program beasiswa dan batas pengumpulan pada kolom Keterangan tambahan, lalu kirim ulang pengajuan.', 'status' => 'Perlu revisi', 'created_at' => now()->subDays(5)],
-      (object) ['id' => '01941234-5678-7000-8000-000000000004', 'category' => 'AK', 'type' => 'AK', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-029', 'applicant_name' => 'Bayu Nugroho', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'status' => 'Terbit', 'created_at' => now()->subDays(11)],
-    ]);
-
-    $findLetter = fn(string $id) => $recentLetters->firstWhere('id', $id) ?? $recentLetters->first();
-
-    $isBaak = fn(Request $r) => $getPreviewUser($r)->role === 'BAAK';
-
-    // Data contoh khusus halaman BAAK
+    // Data contoh halaman BAAK
     $baakPage = fn(Request $r, string $view, array $data = []) => view($view, $data + [
       'previewUser' => $getPreviewUser($r),
       'stats' => BaakSampleData::stats(),
@@ -49,8 +43,7 @@ if (app()->environment('local')) {
       'letter' => BaakSampleData::find($id) ?? BaakSampleData::queue($r->boolean('resubmitted'))->first(),
     ]);
 
-    // Data contoh khusus halaman mahasiswa
-    $isMahasiswa = fn(Request $r) => $getPreviewUser($r)->role === 'MAHASISWA';
+    // Data contoh halaman mahasiswa
     $mahasiswaPage = fn(string $view, array $data = []) => view("mahasiswa.{$view}", $data + [
       'previewUser' => MahasiswaSampleData::user(),
       'stats' => MahasiswaSampleData::stats(),
@@ -66,147 +59,122 @@ if (app()->environment('local')) {
       ]);
     };
 
-    Route::get('/dashboard', fn(Request $r) => $isMahasiswa($r) ? $mahasiswaPage('dashboard', [
-      'recentLetters' => MahasiswaSampleData::letters()->take(4),
-    ]) : ($isBaak($r)
-      ? $baakPage($r, 'baak.dashboard', [
-        'recentLetters' => BaakSampleData::recent(),
-        'categoryTotals' => BaakSampleData::categoryTotals(),
-      ])
-      : view('shared.dashboard', [
+    // Data contoh halaman HRD
+    $hrdPage = function (Request $r, string $view, array $data = []) use ($getPreviewUser) {
+      $letters = PortalSampleData::letters('HRD');
+
+      return view("hrd.{$view}", $data + [
         'previewUser' => $getPreviewUser($r),
-        'recentLetters' => $recentLetters,
-        'categories' => $categories,
-      ])));
-
-    Route::get('/templates', fn(Request $r) => $baakPage($r, 'baak.templates', ['templates' => BaakSampleData::templates()]));
-    Route::get('/archive', fn(Request $r) => $isMahasiswa($r)
-      ? $mahasiswaPage('archive', ['letters' => MahasiswaSampleData::letters()->where('status', 'Terbit')->values()])
-      : $baakPage($r, 'baak.archive', ['letters' => BaakSampleData::archive()]));
-    Route::get('/help', fn(Request $r) => $isMahasiswa($r) ? $mahasiswaPage('help') : $baakPage($r, 'baak.help'));
-
-    // 1. Daftar Surat (Otomatis pilih folder mahasiswa atau baak sesuai role)
-    Route::get('/letters', function (Request $r) use ($getPreviewUser, $recentLetters, $categories, $isBaak, $baakPage, $isMahasiswa, $mahasiswaPage) {
-      if ($isMahasiswa($r)) {
-        return $mahasiswaPage('letters.index', ['letters' => MahasiswaSampleData::letters($r->boolean('resubmitted'))]);
-      }
-      if ($isBaak($r)) {
-        return $baakPage($r, 'baak.letters.index', [
-          'letters' => $r->query('status') === 'Terbit'
-            ? BaakSampleData::issued()
-            : BaakSampleData::queue($r->query('sub') === 'resubmitted' || $r->boolean('resubmitted')),
-        ]);
-      }
-
-      $user = $getPreviewUser($r);
-      $folder = strtolower($user->role); // 'mahasiswa' atau 'baak'
-
-      return view("{$folder}.letters.index", [
-        'previewUser' => $user,
-        'letters' => $recentLetters,
-        'categories' => $categories,
+        'letters' => $letters,
+        'recentLetters' => $letters->take(4),
+        'categoryTotals' => $letters->countBy('title')->sortDesc()->all(),
+        'stats' => PortalSampleData::stats($letters),
+        'source' => null,
+        'employees' => collect(),
+        'employee' => (object) ['name' => 'Lina Hartati', 'unit' => 'Administrasi umum', 'position' => 'Staf administrasi'],
+        'backup' => (object) ['at' => BaakSampleData::today()],
       ]);
-    });
+    };
+    $hrdLetterPage = fn(string $view) => fn(Request $r, string $id) => $hrdPage($r, "letters.{$view}", [
+      'letter' => PortalSampleData::letters('HRD')->firstWhere('id', $id) ?? PortalSampleData::letters('HRD')->first(),
+    ]);
+    $hrdIssued = fn() => PortalSampleData::letters('HRD')->where('status', 'Terbit')->values();
 
-    // 2. Halaman Khusus Mahasiswa (Arahkan ke mahasiswa.letters.*)
-    Route::get('/letters/create', fn(Request $r) => $mahasiswaPage('letters.create', [
+    // Halaman yang ada di beberapa peran
+    Route::get('/dashboard', fn(Request $r) => match ($getPreviewUser($r)->role) {
+      'MAHASISWA' => $mahasiswaPage('dashboard', ['recentLetters' => MahasiswaSampleData::letters()->take(4)]),
+      'BAAK' => $baakPage($r, 'baak.dashboard', ['recentLetters' => BaakSampleData::recent(), 'categoryTotals' => BaakSampleData::categoryTotals()]),
+      'HRD' => $hrdPage($r, 'dashboard'),
+      default => view('admin.dashboard', [
+        'previewUser' => $getPreviewUser($r), 'pendingInvites' => 5, 'roleTotals' => AdminSampleData::ROLE_TOTALS, 'logs' => AdminSampleData::logs(), 'activeTemplates' => ['AKD' => 4, 'HRD' => 5],
+      ]),
+    });
+    Route::get('/letters', fn(Request $r) => match ($getPreviewUser($r)->role) {
+      'BAAK' => $baakPage($r, 'baak.letters.index', [
+        'letters' => $r->query('status') === 'Terbit'
+          ? BaakSampleData::issued()
+          : BaakSampleData::queue($r->query('sub') === 'resubmitted' || $r->boolean('resubmitted')),
+      ]),
+      'HRD' => $hrdPage($r, 'letters.index', $r->query('status') === 'Terbit' ? ['letters' => $hrdIssued()] : []),
+      default => $mahasiswaPage('letters.index', ['letters' => MahasiswaSampleData::letters($r->boolean('resubmitted'))]),
+    });
+    $templatePage = fn(Request $r, string $view, array $data) => $isRole($r, 'HRD') ? $hrdPage($r, $view, $data + ['book' => 'HRD']) : $baakPage($r, "baak.{$view}", $data + ['book' => 'AKD']);
+    Route::get('/templates', fn(Request $r) => $templatePage($r, 'templates', ['templates' => LetterTemplate::of($isRole($r, 'HRD') ? 'HRD' : 'AKD')]));
+    Route::get('/templates/create', fn(Request $r) => $templatePage($r, 'template-form', ['template' => null]));
+    Route::get('/templates/{code}/edit', fn(Request $r, string $code) => $templatePage($r, 'template-form', ['template' => LetterTemplate::find($code) ?? LetterTemplate::find('AK')]));
+    Route::get('/archive', fn(Request $r) => match ($getPreviewUser($r)->role) {
+      'BAAK' => $baakPage($r, 'baak.archive', ['letters' => BaakSampleData::archive(), 'backup' => null]),
+      'HRD' => $hrdPage($r, 'archive', ['letters' => $hrdIssued()]),
+      default => $mahasiswaPage('archive', ['letters' => MahasiswaSampleData::letters()->where('status', 'Terbit')->values()]),
+    });
+    Route::get('/help', fn(Request $r) => match ($getPreviewUser($r)->role) {
+      'BAAK' => $baakPage($r, 'baak.help'),
+      'HRD' => $hrdPage($r, 'help'),
+      'ADMIN' => view('admin.help', ['previewUser' => $getPreviewUser($r), 'pendingInvites' => 5]),
+      default => $mahasiswaPage('help'),
+    });
+    Route::get('/letters/create', fn(Request $r) => $isRole($r, 'HRD') ? $hrdPage($r, 'letters.create') : $mahasiswaPage('letters.create', [
       'source' => is_string($r->query('dari')) ? MahasiswaSampleData::find($r->query('dari')) : null,
     ]));
+    Route::get('/letters/{id}/edit', fn(Request $r, string $id) => $isRole($r, 'HRD') ? $hrdLetterPage('edit')($r, $id) : $mahasiswaLetterPage('edit')($r, $id));
+
+    // Halaman mahasiswa
     Route::get('/letters/{id}/confirmation', $mahasiswaLetterPage('confirmation'));
     Route::get('/letters/{id}', $mahasiswaLetterPage('show'));
-    Route::get('/letters/{id}/edit', $mahasiswaLetterPage('edit'));
     Route::get('/letters/{id}/resubmit-confirmation', $mahasiswaLetterPage('resubmit-confirmation'));
     Route::get('/letters/{id}/preview', $mahasiswaLetterPage('preview'));
 
-    Route::get('/activity', fn(Request $r) => view('sidedes.activity', [
-      'previewUser' => $getPreviewUser($r),
-      'activities' => collect(),
-    ]));
-
+    // Halaman BAAK
     Route::get('/letters/{id}/verify', $baakLetterPage('baak.letters.verify'));
     Route::get('/letters/{id}/request-revision', $baakLetterPage('baak.letters.revision'));
     Route::get('/letters/{id}/template-preview', $baakLetterPage('baak.letters.template-preview'));
     Route::get('/letters/{id}/publish-confirm', $baakLetterPage('baak.letters.publish-confirm'));
     Route::get('/letters/{id}/published', $baakLetterPage('baak.letters.published'));
 
-    // --- RUTE PREVIEW KHUSUS ROLE HRD ---
-    Route::get('/letters/{id}/hrd-review', function (Request $r, string $id) use ($getPreviewUser, $findLetter) {
-      $letter = clone $findLetter($id);
-      if ($r->boolean('resubmitted')) {
-        $letter->is_resubmitted = true;
-        $letter->recipient = 'Bank Arunika (contoh)';
-        $letter->note = 'Isi kolom Ditujukan kepada dengan nama lengkap bank penerima, lalu kirim ulang permohonan.';
-      }
-      return view('hrd.letters.review', [
-        'previewUser' => $getPreviewUser($r),
-        'letter' => $letter,
-      ]);
-    });
+    // Halaman HRD
+    Route::get('/letters/{id}/hrd-review', $hrdLetterPage('review'));
+    Route::get('/letters/{id}/hrd-request-revision', $hrdLetterPage('revision'));
+    Route::get('/letters/{id}/hrd-template-preview', $hrdLetterPage('template-preview'));
+    Route::get('/letters/{id}/hrd-publish-confirm', $hrdLetterPage('publish-confirm'));
+    Route::get('/letters/{id}/hrd-published', $hrdLetterPage('published'));
 
-    Route::get('/letters/{id}/hrd-request-revision', fn(Request $r, string $id) => view('hrd.letters.revision', [
+    // Halaman Admin
+    $adminPage = fn(Request $r, string $view, array $data = []) => view("admin.{$view}", $data + [
       'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
+      'pendingInvites' => 5,
+      'roleTotals' => AdminSampleData::ROLE_TOTALS,
+    ]);
+    $adminUser = fn(string $id) => AdminSampleData::users()->firstWhere('id', (int) $id) ?? AdminSampleData::users()->first();
+    Route::get('/users', fn(Request $r) => $adminPage($r, 'users.index', ['users' => AdminSampleData::users(), 'invitations' => AdminSampleData::invitations()]));
+    Route::get('/users/invite', fn(Request $r) => $adminPage($r, 'users.invite', ['programs' => ['S1 Keperawatan']]));
+    Route::get('/users/{id}/role', fn(Request $r, string $id) => $adminPage($r, 'roles.edit', ['target' => $adminUser($id), 'draft' => null]));
+    Route::get('/users/{id}/role/confirm', fn(Request $r, string $id) => $adminPage($r, 'roles.confirm', [
+      'target' => $adminUser($id), 'draft' => ['role' => 'BAAK', 'reason' => 'Rafi berpindah tugas ke unit akademik'],
     ]));
-
-    Route::get('/letters/{id}/hrd-template-preview', fn(Request $r, string $id) => view('hrd.letters.template-preview', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
+    Route::get('/users/{id}/role/updated', fn(Request $r, string $id) => $adminPage($r, 'roles.updated', ['target' => $adminUser($id), 'log' => AdminSampleData::logs()->first()]));
+    Route::get('/roles', fn(Request $r) => $adminPage($r, 'roles.index'));
+    Route::get('/settings', fn(Request $r) => $adminPage($r, 'settings.index', [
+      'templates' => LetterTemplate::all(), 'next' => ['AKD' => 32, 'HRD' => 16], 'markGaps' => true, 'retention' => 5, 'substitutes' => 1, 'backup' => null,
     ]));
-
-    Route::get('/letters/{id}/hrd-publish-confirm', fn(Request $r, string $id) => view('hrd.letters.publish-confirm', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
+    Route::get('/settings/types/{code}', fn(Request $r, string $code) => $adminPage($r, 'settings.edit', ['template' => LetterTemplate::find($code) ?? LetterTemplate::find('AK')]));
+    Route::get('/settings/officials', fn(Request $r) => $adminPage($r, 'settings.officials', ['slots' => array_map(fn($slot) => (object) [
+      'role' => $slot[0], 'prodi' => $slot[1], 'label' => Officials::LABELS[$slot[0]][1] . ($slot[1] ? " {$slot[1]}" : ''), 'row' => Officials::find(...$slot),
+    ], [['WAKET_3', null], ['KETUA', null], ['KAPRODI', 'S1 Keperawatan']])]));
+    Route::get('/activity', fn(Request $r) => $adminPage($r, 'activity.index', [
+      'kind' => (string) $r->query('jenis'), 'logs' => AdminSampleData::logs()->when($r->query('jenis'), fn($logs, $kind) => $logs->where('kind', $kind)->values()),
     ]));
-
-    Route::get('/letters/{id}/hrd-published', fn(Request $r, string $id) => view('hrd.letters.published', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-
-    // --- RUTE PREVIEW KHUSUS ROLE ADMIN ---
-    Route::prefix('admin')->group(function () use ($getPreviewUser) {
-      // Pengguna (Tab Aktif & Tab Undangan Tertunda)
-      Route::get('/users', fn(Request $r) => view('admin.users.index', [
-        'previewUser' => $getPreviewUser($r),
-      ]));
-      Route::get('/users/invite', fn(Request $r) => view('admin.users.invite', [
-        'previewUser' => $getPreviewUser($r),
-      ]));
-
-      // Peran & Akses
-      Route::get('/roles', fn(Request $r) => view('admin.roles.index', [
-        'previewUser' => $getPreviewUser($r),
-      ]));
-      Route::get('/roles/{id}/edit', fn(Request $r, string $id) => view('admin.roles.edit', [
-        'previewUser' => $getPreviewUser($r),
-        'targetId' => $id,
-      ]));
-      Route::get('/roles/{id}/confirm', fn(Request $r, string $id) => view('admin.roles.confirm', [
-        'previewUser' => $getPreviewUser($r),
-        'targetId' => $id,
-      ]));
-      Route::get('/roles/{id}/updated', fn(Request $r, string $id) => view('admin.roles.updated', [
-        'previewUser' => $getPreviewUser($r),
-        'targetId' => $id,
-      ]));
-
-      // Log Aktivitas
-      Route::get('/activity', fn(Request $r) => view('admin.activity.index', [
-        'previewUser' => $getPreviewUser($r),
-      ]));
-    });
   });
 }
 
 // Validasi surat publik (mendukung QR link /validate/{token} dan form cek manual)
 Route::get('/validate', [LetterController::class, 'validatePage'])
   ->name('letters.validate.form')
-  ->middleware('throttle:30,1');
+  ->middleware('throttle:30,1,validasi');
 
 Route::get('/validate/{token}', [LetterController::class, 'validateToken'])
   ->where('token', '[A-Za-z0-9]{48}')
   ->name('letters.validate')
-  ->middleware('throttle:30,1');
+  ->middleware('throttle:30,1,validasi');
 
 // Autentikasi sesi Blade
 Route::middleware('guest')->group(function () {
@@ -223,16 +191,31 @@ Route::middleware('guest')->group(function () {
       'password' => $data['password'],
     ];
 
+    // Dihitung per akun, supaya satu jaringan kampus tidak ikut terkunci.
+    $limiter = 'login:' . $credentials['email'] . '|' . $request->ip();
+    if (RateLimiter::tooManyAttempts($limiter, 8)) {
+      return back()
+        ->withInput($request->only('email'))
+        ->withErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam ' . RateLimiter::availableIn($limiter) . ' detik.']);
+    }
+
     if (!Auth::attempt($credentials)) {
+      RateLimiter::hit($limiter);
+
       return back()
         ->withInput($request->only('email'))
         ->withErrors(['email' => 'Email atau kata sandi salah.']);
     }
 
+    RateLimiter::clear($limiter);
     $request->session()->regenerate();
 
     return redirect()->intended(route('dashboard'));
-  })->middleware('throttle:8,1')->name('login.submit');
+  })->middleware('throttle:120,1,login')->name('login.submit');
+
+  // Aktivasi akun dari undangan Admin
+  Route::get('/undangan/{token}', [InvitationController::class, 'show'])->where('token', '[A-Za-z0-9]{48}')->name('invitations.show')->middleware('throttle:60,1,undangan');
+  Route::post('/undangan/{token}', [InvitationController::class, 'accept'])->where('token', '[A-Za-z0-9]{48}')->name('invitations.accept')->middleware('throttle:20,1,aktivasi');
 });
 
 // Portal terautentikasi (Blade) - SEMUA RUTE UTAMA DIGABUNG DI SINI
@@ -264,11 +247,11 @@ Route::middleware(AuthenticatedPortal::class)->group(function () {
   Route::get('/letters/{id}/resubmit-confirmation', [LetterController::class, 'resubmitConfirmation'])->whereUuid('id')->name('letters.resubmit-confirmation');
 
   // 5. Review BAAK/HRD, Pratinjau PDF & Unduh PDF (Gambar 9)
-  Route::post('/letters/{id}/review', [LetterController::class, 'review'])->whereUuid('id')->name('letters.review');
+  Route::post('/letters/{id}/approve', [LetterController::class, 'approve'])->whereUuid('id')->name('letters.approve');
+  Route::post('/letters/{id}/pickup', [LetterController::class, 'pickup'])->whereUuid('id')->name('letters.pickup');
   Route::get('/letters/{id}/preview', [LetterController::class, 'previewPdf'])->whereUuid('id')->name('letters.preview');
   Route::get('/letters/{id}/pdf', [LetterController::class, 'pdf'])->whereUuid('id')->name('letters.pdf');
 
-  Route::get('/activity', [LetterController::class, 'activity'])->name('activity.index');
 
   // --- RUTE KHUSUS ROLE BAAK (Taruh di dalam AuthenticatedPortal) ---
 
@@ -299,10 +282,15 @@ Route::middleware(AuthenticatedPortal::class)->group(function () {
   Route::get('/letters/{id}/published', [LetterController::class, 'publishedSummary'])
     ->whereUuid('id')->name('baak.letters.published');
 
-  // 7. Template Surat, Arsip Akademik & Pusat Bantuan
-  Route::get('/templates', [LetterController::class, 'baakTemplates'])->name('baak.templates');
-  Route::get('/archive', [LetterController::class, 'baakArchive'])->name('baak.archive');
-  Route::get('/help', [LetterController::class, 'baakHelp'])->name('baak.help');
+  // 7. Template Surat, Arsip & Pusat Bantuan (isi halaman menyesuaikan peran)
+  Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
+  Route::get('/templates/create', [TemplateController::class, 'create'])->name('templates.create');
+  Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
+  Route::get('/templates/{code}/edit', [TemplateController::class, 'edit'])->name('templates.edit');
+  Route::put('/templates/{code}', [TemplateController::class, 'update'])->name('templates.update');
+  Route::get('/archive', [LetterController::class, 'archive'])->name('archive');
+  Route::get('/archive/rekap', [LetterController::class, 'exportArchive'])->name('archive.export');
+  Route::get('/help', [LetterController::class, 'help'])->name('help');
 
   // --- RUTE KHUSUS ROLE HRD (Taruh di dalam AuthenticatedPortal) ---
   Route::get('/letters/{id}/hrd-review', [LetterController::class, 'hrdReviewDetail'])
@@ -310,7 +298,7 @@ Route::middleware(AuthenticatedPortal::class)->group(function () {
 
   Route::get('/letters/{id}/hrd-request-revision', [LetterController::class, 'hrdRevisionForm'])
     ->whereUuid('id')->name('hrd.letters.revision-form');
-  Route::post('/letters/{id}/hrd-request-revision', [LetterController::class, 'hrdStoreRevision'])
+  Route::post('/letters/{id}/hrd-request-revision', [LetterController::class, 'storeRevision'])
     ->whereUuid('id')->name('hrd.letters.request-revision');
 
   Route::get('/letters/{id}/hrd-template-preview', [LetterController::class, 'hrdTemplatePreview'])
@@ -318,10 +306,35 @@ Route::middleware(AuthenticatedPortal::class)->group(function () {
 
   Route::get('/letters/{id}/hrd-publish-confirm', [LetterController::class, 'hrdPublishConfirm'])
     ->whereUuid('id')->name('hrd.letters.publish-confirm');
-  Route::post('/letters/{id}/hrd-publish', [LetterController::class, 'hrdPublish'])
+  Route::post('/letters/{id}/hrd-publish', [LetterController::class, 'publish'])
     ->whereUuid('id')->name('hrd.letters.publish');
 
   Route::get('/letters/{id}/hrd-published', [LetterController::class, 'hrdPublishedSummary'])
     ->whereUuid('id')->name('hrd.letters.published');
 
+  // --- RUTE KHUSUS ROLE ADMIN ---
+  Route::middleware(AdminOnly::class)->group(function () {
+    Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
+    Route::get('/users/invite', [InvitationController::class, 'create'])->name('admin.invitations.create');
+    Route::post('/users/invite', [InvitationController::class, 'store'])->name('admin.invitations.store');
+    Route::post('/users/invitations/{id}/resend', [InvitationController::class, 'resend'])->whereNumber('id')->name('admin.invitations.resend');
+
+    Route::get('/roles', [AdminController::class, 'roles'])->name('admin.roles');
+    Route::get('/users/{user}/role', [AdminController::class, 'editRole'])->whereNumber('user')->name('admin.roles.edit');
+    Route::post('/users/{user}/role/review', [AdminController::class, 'reviewRole'])->whereNumber('user')->name('admin.roles.review');
+    Route::get('/users/{user}/role/confirm', [AdminController::class, 'confirmRole'])->whereNumber('user')->name('admin.roles.confirm');
+    Route::post('/users/{user}/role', [AdminController::class, 'saveRole'])->whereNumber('user')->name('admin.roles.save');
+    Route::get('/users/{user}/role/updated', [AdminController::class, 'roleUpdated'])->whereNumber('user')->name('admin.roles.updated');
+
+    Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
+    Route::post('/settings', [AdminController::class, 'saveSettings'])->name('admin.settings.save');
+    Route::get('/settings/types/{code}', [AdminController::class, 'editType'])->name('admin.settings.type');
+    Route::post('/settings/types/{code}', [AdminController::class, 'saveType'])->name('admin.settings.type.save');
+    Route::get('/settings/officials', [AdminController::class, 'officials'])->name('admin.officials');
+    Route::post('/settings/officials', [AdminController::class, 'saveOfficial'])->name('admin.officials.save');
+    Route::post('/backups', [AdminController::class, 'createBackup'])->name('admin.backups.create');
+    Route::get('/backups/latest', [AdminController::class, 'downloadBackup'])->name('admin.backups.download');
+
+    Route::get('/activity', [AdminController::class, 'activity'])->name('activity.index');
+  });
 });

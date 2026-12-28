@@ -2,8 +2,8 @@
 @php
   $tone ??= match (true) {
     in_array($label, ['Menunggu', 'Menunggu diambil']) => 'amber',
-    in_array($label, ['Perlu revisi', 'Ditolak']) => 'red',
-    in_array($label, ['Terbit', 'Aktif', 'Siap diunduh', 'Data sesuai']) => 'green',
+    in_array($label, ['Perlu revisi', 'Ditolak', 'Kedaluwarsa']) => 'red',
+    in_array($label, ['Terbit', 'Aktif', 'Siap diunduh', 'Data sesuai', 'Diizinkan', 'Selesai']) => 'green',
     in_array($label, ['Diverifikasi', 'Dikirim ulang', 'Dikirim lewat WA']) => 'blue',
     default => 'soft',
   };

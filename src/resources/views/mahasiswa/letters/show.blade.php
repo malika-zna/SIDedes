@@ -8,8 +8,9 @@
     use Illuminate\View\ComponentAttributeBag;
 
     $data = BaakUi::letter($letter);
+    $wet = $data->signature === 'Basah';
     [$description, $history] = match ($data->status) {
-      'Terbit' => ["{$data->title} sudah diterbitkan dan siap diunduh", 'Riwayat pemeriksaan hingga surat siap diunduh'],
+      'Terbit' => [$wet ? "{$data->title} sudah diterbitkan. Ambil surat asli di loket BAAK" : "{$data->title} sudah diterbitkan dan siap diunduh", 'Riwayat pemeriksaan hingga surat siap diunduh'],
       'Perlu revisi' => ["Tinjau catatan BAAK dan perbaiki pengajuan {$data->title} Anda", 'Riwayat pemeriksaan dan langkah yang perlu Anda lakukan'],
       'Ditolak' => ["Pengajuan {$data->title} Anda tidak dapat diproses", 'Riwayat pemeriksaan pengajuan Anda'],
       default => ["Pantau proses verifikasi dan penerbitan {$data->title} Anda", 'Tahapan pengajuan ditampilkan hingga surat diterbitkan'],
@@ -37,6 +38,11 @@
               <x-baak.button large variant="primary" icon="download-white-18" :attributes="new ComponentAttributeBag(MahasiswaUi::download($data->id))">Unduh surat</x-baak.button>
             </x-slot:action>
           </x-mahasiswa.callout>
+          @if($wet)
+            <x-mahasiswa.callout :title="$data->picked_up_at ? 'Surat asli sudah diambil' : 'Surat asli bertanda tangan basah'" icon="info-blue-17" tone="blue">
+              {{ $data->picked_up_at ? 'Diambil pada ' . BaakUi::dateTime($data->picked_up_at) : "Datang ke loket BAAK pada jam kerja dan sebutkan nomor {$data->ref}. Petugas mencatat tanggal pengambilannya." }}
+            </x-mahasiswa.callout>
+          @endif
         @elseif($data->status === 'Perlu revisi')
           <x-mahasiswa.callout title="Catatan BAAK" icon="info-blue-17" tone="blue">
             {{ $data->note ?? 'BAAK meminta Anda memeriksa kembali isian pengajuan ini' }}

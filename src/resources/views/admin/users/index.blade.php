@@ -1,263 +1,111 @@
-@extends('layouts.sidedes', ['title' => 'Pengguna · SIDedes', 'breadcrumb' => 'Pengguna'])
+@extends('layouts.admin', ['breadcrumb' => 'Pengguna', 'active' => 'users'])
 
 @section('content')
   @php
-    $isPreview = isset($previewUser);
-    $tab = request()->query('tab', 'active'); // 'active' | 'pending'
-    $invited = request()->boolean('invited');
-    $search = trim((string) request()->query('q', ''));
-    $roleFilter = request()->query('filter_role', 'Semua peran');
+    use App\Support\AdminUi;
+    use App\Support\BaakUi;
+    use Illuminate\Support\Carbon;
 
-    $baseUrl = $isPreview ? url('/preview/admin/users') : url('/admin/users');
-    $inviteUrl = ($isPreview ? url('/preview/admin/users/invite') : url('/admin/users/invite'))
-      . ($isPreview ? '?role=ADMIN' : '');
-
-    $tabLink = static fn(array $params): string => $baseUrl . '?' . http_build_query(
-      array_merge($isPreview ? ['role' => 'ADMIN'] : [], $params)
-    );
-
-    $roleBadge = [
-      'HRD' => 'bg-[#e0e7ff] text-[#3730a3]',
-      'BAAK' => 'bg-[#f3e8ff] text-[#6b21a8]',
-      'Mahasiswa' => 'bg-[#f1f5f9] text-[#475569]',
-      'Admin' => 'bg-[#dcfce7] text-[#166534]',
-    ];
-
-    $activeUsers = collect([
-      ['id' => 'USR-0108', 'name' => 'Rafi Akbar', 'email' => 'rafi.akbar@example.org', 'role' => 'HRD', 'status' => 'Aktif'],
-      ['id' => 'USR-0109', 'name' => 'Sari Wulandari', 'email' => 'sari.wulandari@example.org', 'role' => 'BAAK', 'status' => 'Aktif'],
-      ['id' => 'USR-0110', 'name' => 'Dimas Pratama', 'email' => 'dimas.pratama@example.org', 'role' => 'HRD', 'status' => 'Aktif'],
-      ['id' => 'USR-0111', 'name' => 'Nadia Putri', 'email' => 'nadia.putri@example.org', 'role' => 'Mahasiswa', 'status' => 'Aktif'],
-      ['id' => 'USR-0112', 'name' => 'Ayu Rahmawati', 'email' => 'ayu.rahmawati@example.org', 'role' => 'Admin', 'status' => 'Aktif'],
-    ])->filter(static function (array $user) use ($search, $roleFilter): bool {
-      $matchQuery = $search === '' || str_contains(
-        mb_strtolower($user['name'] . ' ' . $user['email']),
-        mb_strtolower($search)
-      );
-      $matchRole = $roleFilter === 'Semua peran' || mb_strtolower($user['role']) === mb_strtolower($roleFilter);
-
-      return $matchQuery && $matchRole;
-    })->values();
-
-    $pendingInvites = collect([
-      ['name' => 'Mira Anggraini', 'email' => 'mira.anggraini@example.org', 'role' => 'BAAK', 'sent_at' => '23 Des 2026', 'status' => 'Menunggu'],
-      ['name' => 'Fahri Utama', 'email' => 'fahri.utama@example.org', 'role' => 'HRD', 'sent_at' => '22 Des 2026', 'status' => 'Menunggu'],
-      ['name' => 'Dewi Kusuma', 'email' => 'dewi.kusuma@example.org', 'role' => 'Mahasiswa', 'sent_at' => '22 Des 2026', 'status' => 'Menunggu'],
-      ['name' => 'Rahma Sari', 'email' => 'rahma.sari@example.org', 'role' => 'Mahasiswa', 'sent_at' => '21 Des 2026', 'status' => 'Menunggu'],
-      ['name' => 'Yusuf Hakim', 'email' => 'yusuf.hakim@example.org', 'role' => 'BAAK', 'sent_at' => '21 Des 2026', 'status' => 'Menunggu'],
-    ]);
-
-    $pendingTotal = $invited ? 8 : 7;
+    $isPreview = BaakUi::isPreview();
+    $pending = request('tab') === 'undangan';
+    $term = is_string(request('q')) ? request('q') : '';
+    $role = isset(AdminUi::ROLES[request('peran')]) ? request('peran') : '';
+    $source = collect($pending ? $invitations : $users);
+    $visible = BaakUi::search($source, $term, ['name', 'email', 'nim']);
+    $rows = BaakUi::paginate(($role === '' ? $visible : $visible->where('role', $role))->values(), $pending ? 5 : 8);
+    $filtered = $term !== '' || $role !== '' ? $source->count() : null;
+    $invited = session('invited');
   @endphp
 
-  {{-- Header --}}
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p class="text-[11px] font-bold tracking-[.12em] text-[#6b21a8] uppercase">SIDEDES / ADMIN / PENGGUNA</p>
-      <h1 class="mt-1 text-[28px] leading-tight font-bold tracking-tight text-[#18181b]">
-        {{ $tab === 'pending' ? 'Undangan tertunda' : 'Pengguna' }}
-      </h1>
-      <p class="mt-1 text-sm text-[#71717a]">
-        {{ $tab === 'pending'
-    ? 'Pantau undangan yang belum diterima dan kirim ulang bila diperlukan.'
-    : 'Kelola akun SIDedes dan tinjau peran yang diberikan kepada pengguna.' }}
-      </p>
-    </div>
+  <x-baak.heading :title="$pending ? 'Undangan tertunda' : 'Pengguna'"
+    :description="$pending ? 'Pantau undangan yang belum diterima dan kirim ulang bila diperlukan' : 'Kelola akun SIDedes dan tinjau peran yang diberikan kepada pengguna'">
+    <x-baak.button :href="BaakUi::url('/users/invite')" variant="primary" icon="users-white-16">Undang pengguna</x-baak.button>
+  </x-baak.heading>
 
-    <a href="{{ $inviteUrl }}"
-      class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#d9f972] px-4 text-xs font-semibold text-[#18181b] hover:bg-[#e3fc92]">
-      @include('partials.icon', ['name' => 'users', 'size' => 16])
-      <span>Undang pengguna</span>
-    </a>
-  </div>
-
-  @if ($tab === 'active')
-    {{-- 3 Kartu Statistik --}}
-    <section class="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-      <div class="flex items-start justify-between rounded-xl border border-[#e5e7eb] bg-white p-4">
-        <div>
-          <div class="text-xs font-medium text-[#71717a]">Pengguna aktif</div>
-          <div class="mt-2.5 text-[28px] leading-none font-bold tracking-tight text-[#18181b]">1.248</div>
-        </div>
-        <span class="grid size-8 place-items-center rounded-lg bg-[#f3e8ff] text-[#6b21a8]">
-          @include('partials.icon', ['name' => 'users', 'size' => 16])
-        </span>
-      </div>
-
-      <div class="flex items-start justify-between rounded-xl border border-[#e5e7eb] bg-white p-4">
-        <div>
-          <div class="text-xs font-medium text-[#71717a]">Undangan tertunda</div>
-          <div class="mt-2.5 text-[28px] leading-none font-bold tracking-tight text-[#18181b]">{{ $pendingTotal }}</div>
-        </div>
-        <span class="grid size-8 place-items-center rounded-lg bg-[#fef3c7] text-[#b45309]">
-          @include('partials.icon', ['name' => 'clock', 'size' => 16])
-        </span>
-      </div>
-
-      <div class="flex items-start justify-between rounded-xl border border-[#e5e7eb] bg-white p-4">
-        <div>
-          <div class="text-xs font-medium text-[#71717a]">Peran tersedia</div>
-          <div class="mt-2.5 text-[28px] leading-none font-bold tracking-tight text-[#18181b]">4</div>
-        </div>
-        <span class="grid size-8 place-items-center rounded-lg bg-[#e0e7ff] text-[#4338ca]">
-          @include('partials.icon', ['name' => 'shield', 'size' => 16])
-        </span>
+  @if($pending && $invited)
+    <section class="flex items-center gap-[13px] rounded-[28px] bg-baak-green px-[18px] py-[13px] text-white">
+      <span class="p-2.5"><x-baak.icon name="users-white-22" /></span>
+      <div class="min-w-0">
+        <h2 class="text-[22px]/[31px] font-bold">{{ $invited['emailed'] ? 'Undangan berhasil dikirim' : 'Undangan berhasil dibuat' }}</h2>
+        <p class="mt-0.5 text-[12px]/[17px] break-words text-[#e2f3ed]">
+          {{ $invited['emailed'] ? 'Undangan ' . AdminUi::label($invited['role']) . " dikirim ke {$invited['email']}. Akun belum aktif." : 'Email otomatis belum diatur di server. Salin tautan di bawah, lalu kirim sendiri ke ' . $invited['email'] . '.' }}
+        </p>
       </div>
     </section>
-  @elseif ($invited)
-    {{-- Banner Undangan Berhasil Dikirim --}}
-    <section
-      class="mt-5 flex items-center gap-3.5 rounded-2xl bg-gradient-to-r from-[#2c1a47] via-[#341f54] to-[#412866] px-6 py-4 text-white">
-      <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#d9f972] text-[#18181b]">
-        @include('partials.icon', ['name' => 'users', 'size' => 19])
-      </span>
-      <div>
-        <h2 class="text-base font-bold text-white">Undangan berhasil dikirim</h2>
-        <p class="text-xs text-[#d4cde0]">Undangan BAAK dikirim ke mira.anggraini@example.org. Akun belum aktif.</p>
-      </div>
-    </section>
+    @if($invited['link'])
+      <x-baak.card class="flex flex-wrap items-center gap-2.5 px-[18px] py-3.5">
+        <label for="invite-link" class="text-[13px]/[18px] font-semibold">Tautan aktivasi</label>
+        <input id="invite-link" type="text" readonly value="{{ $invited['link'] }}" onfocus="this.select()"
+          class="min-w-0 flex-1 basis-72 rounded-[15px] border border-[#e0e2e6] bg-baak-box px-3 py-[9px] text-[13px]/[18px]" />
+        <x-baak.button id="copy-link">Salin tautan</x-baak.button>
+        <p class="w-full text-[12px]/[17px] text-baak-muted">Berlaku 7 hari dan hanya ditampilkan sekali. Jika hilang, pilih Kirim ulang untuk membuat tautan baru.</p>
+      </x-baak.card>
+      @push('scripts')
+        <script>
+          document.getElementById('copy-link').addEventListener('click', async (event) => {
+            const input = document.getElementById('invite-link');
+            input.select();
+            try { await navigator.clipboard.writeText(input.value); } catch { document.execCommand('copy'); }
+            event.target.textContent = 'Tersalin';
+          });
+        </script>
+      @endpush
+    @endif
   @endif
 
-  {{-- Tabel Utama --}}
-  <section class="mt-5 overflow-hidden rounded-xl border border-[#e5e7eb] bg-white">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-      <div class="flex flex-wrap items-center gap-2">
-        <a href="{{ $tabLink(['tab' => 'active']) }}"
-          class="inline-flex min-h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition {{ $tab === 'active' ? 'bg-[#d9f972] text-[#18181b]' : 'border border-[#e5e7eb] bg-white text-[#52525b] hover:bg-slate-50' }}">
-          @include('partials.icon', ['name' => 'users', 'size' => 15])
-          <span>Pengguna aktif</span>
-        </a>
+  @unless($pending)
+    <div class="grid gap-3.5 sm:grid-cols-3">
+      <x-baak.stat label="Pengguna aktif" :value="count($users)" icon="users-green-16" tone="soft" />
+      <x-baak.stat label="Undangan tertunda" :value="$pendingInvites" icon="clock-amber-16" tone="amber" />
+      <x-baak.stat label="Peran tersedia" :value="count(AdminUi::ROLES)" icon="shield-blue-16" tone="blue" />
+    </div>
+  @endunless
 
-        <a href="{{ $tabLink(['tab' => 'pending']) }}"
-          class="inline-flex min-h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition {{ $tab === 'pending' ? 'bg-[#d9f972] text-[#18181b]' : 'border border-[#e5e7eb] bg-white text-[#52525b] hover:bg-slate-50' }}">
-          @include('partials.icon', ['name' => 'clock', 'size' => 15])
-          <span>Undangan tertunda ({{ $pendingTotal }})</span>
-        </a>
-      </div>
-
-      @if ($tab === 'active')
-        <form method="GET" action="{{ $baseUrl }}" class="flex flex-wrap items-center gap-2">
-          @if ($isPreview)
-            <input type="hidden" name="role" value="ADMIN" />
-          @endif
-
-          <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama atau email"
-            class="min-h-9 rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs text-[#18181b] placeholder:text-[#71717a] focus:border-[#6b21a8] focus:outline-none" />
-
-          <select name="filter_role" onchange="this.form.submit()"
-            class="min-h-9 rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs font-medium text-[#52525b] focus:border-[#6b21a8] focus:outline-none">
-            @foreach (['Semua peran', 'HRD', 'BAAK', 'Mahasiswa', 'Admin'] as $option)
-              <option value="{{ $option }}" @selected($roleFilter === $option)>{{ $option }}</option>
-            @endforeach
-          </select>
-        </form>
-      @endif
+  <x-baak.card class="overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-[18px] py-3.5">
+      <nav aria-label="Daftar akun" class="flex flex-wrap gap-2">
+        <x-baak.button :href="BaakUi::url('/users')" :variant="$pending ? 'outline' : 'primary'" :icon="$pending ? 'users-green-16' : 'users-white-16'" :aria-current="$pending ? null : 'page'">Pengguna aktif</x-baak.button>
+        <x-baak.button :href="BaakUi::url('/users', ['tab' => 'undangan'])" :variant="$pending ? 'primary' : 'outline'" :icon="$pending ? 'clock-white-16' : 'clock-green-16'" :aria-current="$pending ? 'page' : null">Undangan tertunda ({{ $pendingInvites }})</x-baak.button>
+      </nav>
+      <x-baak.filters search="Cari nama atau email" width="164px" icon="shield-green-16" :options="AdminUi::roles()" option-name="peran" option-label="Semua peran" />
     </div>
 
-    @if ($tab === 'active')
-      <div class="overflow-x-auto border-t border-[#f1f5f9]">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-[#f8fafc] text-[11px] font-semibold tracking-wider text-[#71717a] uppercase">
-            <tr>
-              <th class="px-5 py-3">Nama pengguna</th>
-              <th class="px-5 py-3">Email akun</th>
-              <th class="px-5 py-3">Peran</th>
-              <th class="px-5 py-3">Status</th>
-              <th class="px-5 py-3 text-right">Tindakan</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#f1f5f9]">
-            @forelse ($activeUsers as $user)
-              @php
-                $manageUrl = $isPreview
-                  ? url("/preview/admin/roles/{$user['id']}/edit?role=ADMIN")
-                  : url("/admin/roles/{$user['id']}/edit");
-              @endphp
-              <tr class="hover:bg-slate-50/70">
-                <td class="px-5 py-3.5 font-semibold text-[#18181b]">{{ $user['name'] }}</td>
-                <td class="px-5 py-3.5 text-xs text-[#52525b]">{{ $user['email'] }}</td>
-                <td class="px-5 py-3.5">
-                  <span
-                    class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-semibold {{ $roleBadge[$user['role']] ?? 'bg-slate-100 text-slate-700' }}">
-                    {{ $user['role'] }}
-                  </span>
-                </td>
-                <td class="px-5 py-3.5">
-                  <span class="inline-flex rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-xs font-semibold text-[#166534]">
-                    {{ $user['status'] }}
-                  </span>
-                </td>
-                <td class="px-5 py-3.5 text-right">
-                  <a href="{{ $manageUrl }}"
-                    class="inline-flex items-center gap-1 text-xs font-semibold text-[#6b21a8] hover:underline">
-                    <span>Kelola akses</span>
-                    <span aria-hidden="true">&rsaquo;</span>
-                  </a>
-                </td>
-              </tr>
-            @empty
-              <tr>
-                <td colspan="5" class="px-5 py-8 text-center text-xs text-[#71717a]">
-                  Tidak ada pengguna yang cocok dengan filter saat ini.
-                </td>
-              </tr>
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-
-      <div class="flex items-center justify-between border-t border-[#f1f5f9] px-5 py-3 text-xs text-[#71717a]">
-        <span>Menampilkan 1–{{ $activeUsers->count() }} dari 1.248 pengguna aktif</span>
-      </div>
+    @if($pending)
+      <x-baak.table min-width="920px" :columns="['Nama penerima' => null, 'Email undangan' => 250, 'Peran' => 110, 'Dikirim' => 104, 'Status' => 104, 'Tindakan' => 90]"
+        :empty="$rows->isEmpty() ? 'Tidak ada undangan yang tertunda' : null">
+        @foreach($rows as $item)
+          <tr @class(['bg-baak-row' => $loop->first])>
+            <td class="font-semibold text-baak-ink">{{ $item->name }}</td>
+            <td class="truncate">{{ $item->email }}</td>
+            <td><x-baak.badge :label="AdminUi::label($item->role)" :tone="AdminUi::tone($item->role)" /></td>
+            <td>{{ BaakUi::date($item->sent_at, 'j M Y') }}</td>
+            <td><x-baak.badge :label="Carbon::parse($item->expires_at, 'UTC')->isPast() ? 'Kedaluwarsa' : 'Menunggu'" /></td>
+            <td>
+              <form method="POST" action="{{ $isPreview ? '#' : route('admin.invitations.resend', $item->id) }}" @if($isPreview) data-preview-form @endif>
+                @csrf
+                <button type="submit" class="inline-flex cursor-pointer items-center gap-1.5 text-[12px]/[17px] font-semibold whitespace-nowrap text-baak-green hover:underline">
+                  Kirim ulang<span class="sr-only"> undangan {{ $item->name }}</span><x-baak.icon name="chevron-green-13" />
+                </button>
+              </form>
+            </td>
+          </tr>
+        @endforeach
+      </x-baak.table>
+      <x-baak.pager :rows="$rows" noun="undangan tertunda" :filtered-from="$filtered" />
     @else
-      <div class="overflow-x-auto border-t border-[#f1f5f9]">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-[#f8fafc] text-[11px] font-semibold tracking-wider text-[#71717a] uppercase">
-            <tr>
-              <th class="px-5 py-3">Nama penerima</th>
-              <th class="px-5 py-3">Email undangan</th>
-              <th class="px-5 py-3">Peran</th>
-              <th class="px-5 py-3">Dikirim</th>
-              <th class="px-5 py-3">Status</th>
-              <th class="px-5 py-3 text-right">Tindakan</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#f1f5f9]">
-            @forelse ($pendingInvites as $invite)
-              <tr class="hover:bg-slate-50/70">
-                <td class="px-5 py-3.5 font-semibold text-[#18181b]">{{ $invite['name'] }}</td>
-                <td class="px-5 py-3.5 text-xs text-[#52525b]">{{ $invite['email'] }}</td>
-                <td class="px-5 py-3.5">
-                  <span
-                    class="inline-flex rounded-md px-2.5 py-0.5 text-[11px] font-semibold {{ $roleBadge[$invite['role']] ?? 'bg-slate-100 text-slate-700' }}">
-                    {{ $invite['role'] }}
-                  </span>
-                </td>
-                <td class="px-5 py-3.5 text-xs text-[#52525b]">{{ $invite['sent_at'] }}</td>
-                <td class="px-5 py-3.5">
-                  <span class="inline-flex rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-xs font-semibold text-[#b45309]">
-                    {{ $invite['status'] }}
-                  </span>
-                </td>
-                <td class="px-5 py-3.5 text-right text-xs text-[#71717a]">
-                  {{-- Hubungkan ke aksi kirim ulang / batalkan undangan bila sudah tersedia --}}
-                  Menunggu respons
-                </td>
-              </tr>
-            @empty
-              <tr>
-                <td colspan="6" class="px-5 py-8 text-center text-xs text-[#71717a]">
-                  Tidak ada undangan tertunda.
-                </td>
-              </tr>
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-
-      <div class="flex items-center justify-between border-t border-[#f1f5f9] px-5 py-3 text-xs text-[#71717a]">
-        <span>Menampilkan 1–{{ $pendingInvites->count() }} dari {{ $pendingTotal }} undangan tertunda</span>
-      </div>
+      <x-baak.table min-width="920px" :columns="['Nama pengguna' => null, 'Email akun' => 290, 'Peran' => 130, 'Status' => 110, 'Tindakan' => 110]"
+        :empty="$rows->isEmpty() ? 'Tidak ada pengguna yang cocok' : null">
+        @foreach($rows as $item)
+          <tr @class(['bg-baak-row' => $loop->first])>
+            <td class="font-semibold text-baak-ink">{{ $item->name }}</td>
+            <td class="truncate">{{ $item->email }}</td>
+            <td><x-baak.badge :label="AdminUi::label($item->role)" :tone="AdminUi::tone($item->role)" /></td>
+            <td><x-baak.badge label="Aktif" /></td>
+            <td><x-baak.row-action :href="BaakUi::url('/users/' . $item->id . '/role')" :about="$item->name">Kelola akses</x-baak.row-action></td>
+          </tr>
+        @endforeach
+      </x-baak.table>
+      <x-baak.pager :rows="$rows" noun="pengguna aktif" :filtered-from="$filtered" />
     @endif
-  </section>
+  </x-baak.card>
 @endsection

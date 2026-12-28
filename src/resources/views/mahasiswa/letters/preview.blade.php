@@ -3,29 +3,12 @@
 @section('content')
   @php
     use App\Support\BaakUi;
+    use App\Support\LetterTemplate;
     use App\Support\MahasiswaUi;
     use Illuminate\View\ComponentAttributeBag;
 
     $data = BaakUi::letter($letter);
-    $details = $letter->details_data ?? [];
     $issued = $data->status === 'Terbit';
-    $heading = str_starts_with($data->title, 'Surat Aktif') ? str_replace('Surat Aktif', 'Surat Keterangan Aktif', $data->title) : $data->title;
-    $rows = array_filter([
-      'Nama' => $data->name,
-      'NIM' => $details['student_nim'] ?? null,
-      'Program studi' => $details['prodi'] ?? null,
-      'Semester' => $details['semester'] ?? null,
-      'Jurusan' => $details['department'] ?? null,
-      'Lahir' => $letter->category === 'SKA' ? $details['ttl'] ?? null : null,
-      'Pelaksanaan' => $details['execution_month'] ?? null,
-      'Orang tua' => $details['parent_name'] ?? null,
-      'Instansi' => $details['parent_institution'] ?? null,
-    ], filled(...));
-    $statement = match ($letter->category) {
-      'SKA' => 'Yang bersangkutan telah menyelesaikan studi dan tercatat sebagai alumni.',
-      'PP' => 'Mahasiswa tersebut akan melaksanakan kegiatan penelitian sesuai rincian di atas.',
-      default => 'Mahasiswa tersebut tercatat aktif pada semester berjalan.',
-    };
   @endphp
 
   <x-baak.heading :title="'Pratinjau ' . $data->title" :description="'Lihat contoh surat untuk pengajuan ' . $data->ref . ($issued ? ' sebelum mengunduh' : '')">
@@ -43,9 +26,9 @@
         <x-baak.badge label="Halaman 1 dari 1" class="!bg-baak-head !text-baak-menu" />
       </div>
       <div class="bg-[#e6f2ed] px-3 py-4">
-        <x-baak.paper tag="DOKUMEN CONTOH  /  TIDAK BERLAKU" :heading="$heading" :reference="$data->ref" :rows="$rows" :statement="$statement"
-          :purpose="'Surat ini dibuat untuk keperluan ' . $data->purpose . '.'" :date="BaakUi::date($issued ? $data->issued_at : now(), 'j F Y')"
-          footnote="Contoh untuk pratinjau SIDedes. Bukan surat resmi." />
+        {{-- Isi surat diambil dari app/Support/LetterTemplate.php, sama dengan PDF yang diterbitkan. --}}
+        <x-baak.surat :doc="LetterTemplate::document($letter)" tag="CONTOH  /  TIDAK BERLAKU" :number="$letter->number ?? 'dibuat saat surat terbit'"
+          :date="BaakUi::date($issued ? $data->issued_at : now(), 'j F Y')" :signature="$data->signature" />
       </div>
     </x-baak.card>
 

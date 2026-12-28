@@ -7,13 +7,11 @@
 
     $isPreview = BaakUi::isPreview();
     $today = $isPreview ? BaakSampleData::today() : now();
-    $firstName = explode(' ', trim((auth()->user() ?? $previewUser)->name))[0];
+    $firstName = explode(' ', trim(($previewUser ?? auth()->user())->name))[0];
     $total = $stats['total'];
-    $percent = $total > 0 ? (int) round($stats['issued'] / $total * 100) : 0;
-    $circumference = 2 * M_PI * 40.02;
     $maxCategory = max(1, ...array_values($categoryTotals ?: [0]));
     $cards = [
-      ['Pengajuan masuk', $total, $isPreview ? 'Bulan Desember' : 'Semua pengajuan', 'inbox-green-16', 'bg-[#dff3e9]'],
+      ['Pengajuan masuk', $total, 'Bulan ' . BaakUi::date($today, 'F'), 'inbox-green-16', 'bg-[#dff3e9]'],
       ['Menunggu verifikasi', $stats['pending'], 'Perlu Anda tinjau', 'clock-amber-16', 'bg-[#fff2d6]'],
       ['Surat terbit', $stats['issued'], 'Bisa diunduh atau diambil', 'send-blue-16', 'bg-[#e1f1fd]'],
       ['Perlu revisi', $stats['revision'], 'Menunggu perbaikan mahasiswa', 'edit-red-16', 'bg-[#fde8e4]'],
@@ -25,50 +23,15 @@
     ];
   @endphp
 
-  <x-baak.heading :title="'Halo, ' . $firstName" :description="'Ringkasan surat akademik' . ($isPreview ? ' bulan ini' : '')">
+  <x-baak.heading :title="'Halo, ' . $firstName" :description="'Ringkasan surat akademik bulan ini'">
     <span class="flex items-center gap-2 rounded-[22px] bg-white px-[17px] py-[13px] text-[13px]/[18px] font-semibold shadow-baak-top">
       <x-baak.icon name="calendar-16" />{{ BaakUi::date($today, 'j F Y') }}
     </span>
   </x-baak.heading>
 
-  <section class="relative overflow-hidden rounded-[38px] bg-baak-green text-white xl:h-[200px]">
-    <div class="flex max-w-[600px] flex-col items-start gap-1.5 px-[30px] py-6">
-      <span class="rounded-xl bg-[#35806a] px-[11px] py-1 text-[11px]/[16px] font-semibold">Prioritas hari ini</span>
-      <h2 class="text-[24px]/[32px] font-bold tracking-[-0.4px] sm:text-[29px]/[37px]">
-        {{ $stats['pending'] > 0 ? "{$stats['pending']} pengajuan perlu diverifikasi" : 'Semua pengajuan sudah ditinjau' }}
-      </h2>
-      <p class="text-[14px]/[20px]">Periksa berkas mahasiswa sebelum menerbitkan surat akademik</p>
-      <a href="{{ BaakUi::url('/letters') }}"
-        class="mt-1.5 inline-flex items-center gap-2 rounded-[20px] bg-white px-[18px] py-[11px] text-[13px]/[18px] font-semibold text-baak-green transition hover:bg-baak-soft">
-        <x-baak.icon name="inbox-green-16" />Buka antrean
-      </a>
-    </div>
-
-    <div aria-hidden="true" class="absolute top-[104px] right-[288px] hidden h-0 w-[172px] xl:block">
-      <div class="relative flex h-[143px] w-[172px] -translate-y-1/2 -rotate-7 flex-col gap-2 rounded-[22px] bg-white p-4">
-        <span class="flex items-center gap-2"><x-baak.icon name="logo-28" /><i class="h-2 flex-1 rounded-full bg-[#bfe0d1]"></i></span>
-        <i class="h-1.5 w-[140px] rounded-full bg-[#e2f1ea]"></i>
-        <i class="h-1.5 w-[118px] rounded-full bg-[#d3e9f8]"></i>
-        <i class="h-1.5 w-[92px] rounded-full bg-[#e2f1ea]"></i>
-        <span class="absolute right-4 bottom-4 rounded-full bg-baak-green p-2"><x-baak.icon name="check-white-16" /></span>
-      </div>
-    </div>
-
-    <div class="mx-[30px] mb-6 flex items-center gap-3.5 rounded-[28px] bg-[#ddf3e8] px-[18px] py-4 text-baak-ink xl:absolute xl:top-6 xl:right-7 xl:m-0 xl:h-[152px] xl:w-[236px]">
-      <div class="relative size-[92px] shrink-0">
-        <x-baak.icon name="ring-track-92" />
-        <svg class="absolute inset-0 -rotate-90" width="92" height="92" viewBox="0 0 92 92" fill="none" aria-hidden="true">
-          <circle cx="46" cy="46" r="40.02" stroke="#1F6F54" stroke-width="11.96"
-            stroke-dasharray="{{ round($circumference * $percent / 100, 2) }} {{ round($circumference, 2) }}" />
-        </svg>
-        <strong class="absolute inset-0 grid place-items-center text-[20px]/[26px] font-bold">{{ $percent }}%</strong>
-      </div>
-      <div>
-        <p class="text-[17px]/[23px] font-bold">{{ $stats['issued'] }} dari {{ $total }}</p>
-        <p class="mt-0.5 text-[12px]/[17px] text-baak-menu">pengajuan {{ $isPreview ? 'bulan ini ' : '' }}sudah terbit</p>
-      </div>
-    </div>
-  </section>
+  <x-baak.hero label="Prioritas hari ini" :title="$stats['pending'] > 0 ? $stats['pending'] . ' pengajuan perlu diverifikasi' : 'Semua pengajuan sudah ditinjau'"
+    text="Periksa berkas mahasiswa sebelum menerbitkan surat akademik" :href="BaakUi::url('/letters')" button="Buka antrean" icon="inbox-green-16"
+    :done="$stats['issued']" :total="$total" :caption="'pengajuan bulan ini sudah terbit'" />
 
   <div class="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
     @foreach($cards as [$label, $value, $hint, $icon, $color])
@@ -122,7 +85,7 @@
     <section class="flex flex-col gap-3.5 rounded-[30px] bg-white px-[21px] py-[15px] shadow-baak-card">
       <div>
         <h2 class="text-[18px]/[25px] font-bold">Jenis surat teratas</h2>
-        <p class="mt-0.5 text-[13px]/[18px] text-baak-muted">Dari {{ $total }} pengajuan{{ $isPreview ? ' bulan ini' : '' }}</p>
+        <p class="mt-0.5 text-[13px]/[18px] text-baak-muted">Dari {{ $total }} pengajuan bulan ini</p>
       </div>
       @forelse($categoryTotals as $name => $count)
         <div>
