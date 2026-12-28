@@ -3,6 +3,7 @@
 use App\Http\Controllers\LetterController;
 use App\Http\Middleware\AuthenticatedPortal;
 use App\Support\BaakSampleData;
+use App\Support\MahasiswaSampleData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -48,7 +49,26 @@ if (app()->environment('local')) {
       'letter' => BaakSampleData::find($id) ?? BaakSampleData::queue($r->boolean('resubmitted'))->first(),
     ]);
 
-    Route::get('/dashboard', fn(Request $r) => $isBaak($r)
+    // Data contoh khusus halaman mahasiswa
+    $isMahasiswa = fn(Request $r) => $getPreviewUser($r)->role === 'MAHASISWA';
+    $mahasiswaPage = fn(string $view, array $data = []) => view("mahasiswa.{$view}", $data + [
+      'previewUser' => MahasiswaSampleData::user(),
+      'stats' => MahasiswaSampleData::stats(),
+    ]);
+    $mahasiswaLetterPage = fn(string $view) => function (Request $r, string $id) use ($mahasiswaPage, $view) {
+      $letter = $id === 'new'
+        ? MahasiswaSampleData::submitted((string) $r->query('category'))
+        : MahasiswaSampleData::find($id, $r->boolean('resubmitted'));
+
+      return $mahasiswaPage("letters.{$view}", [
+        'letter' => $letter,
+        'activity' => MahasiswaSampleData::activity($letter, $r->boolean('resubmitted')),
+      ]);
+    };
+
+    Route::get('/dashboard', fn(Request $r) => $isMahasiswa($r) ? $mahasiswaPage('dashboard', [
+      'recentLetters' => MahasiswaSampleData::letters()->take(4),
+    ]) : ($isBaak($r)
       ? $baakPage($r, 'baak.dashboard', [
         'recentLetters' => BaakSampleData::recent(),
         'categoryTotals' => BaakSampleData::categoryTotals(),
@@ -57,14 +77,19 @@ if (app()->environment('local')) {
         'previewUser' => $getPreviewUser($r),
         'recentLetters' => $recentLetters,
         'categories' => $categories,
-      ]));
+      ])));
 
     Route::get('/templates', fn(Request $r) => $baakPage($r, 'baak.templates', ['templates' => BaakSampleData::templates()]));
-    Route::get('/archive', fn(Request $r) => $baakPage($r, 'baak.archive', ['letters' => BaakSampleData::archive()]));
-    Route::get('/help', fn(Request $r) => $baakPage($r, 'baak.help'));
+    Route::get('/archive', fn(Request $r) => $isMahasiswa($r)
+      ? $mahasiswaPage('archive', ['letters' => MahasiswaSampleData::letters()->where('status', 'Terbit')->values()])
+      : $baakPage($r, 'baak.archive', ['letters' => BaakSampleData::archive()]));
+    Route::get('/help', fn(Request $r) => $isMahasiswa($r) ? $mahasiswaPage('help') : $baakPage($r, 'baak.help'));
 
     // 1. Daftar Surat (Otomatis pilih folder mahasiswa atau baak sesuai role)
-    Route::get('/letters', function (Request $r) use ($getPreviewUser, $recentLetters, $categories, $isBaak, $baakPage) {
+    Route::get('/letters', function (Request $r) use ($getPreviewUser, $recentLetters, $categories, $isBaak, $baakPage, $isMahasiswa, $mahasiswaPage) {
+      if ($isMahasiswa($r)) {
+        return $mahasiswaPage('letters.index', ['letters' => MahasiswaSampleData::letters($r->boolean('resubmitted'))]);
+      }
       if ($isBaak($r)) {
         return $baakPage($r, 'baak.letters.index', [
           'letters' => $r->query('status') === 'Terbit'
@@ -84,55 +109,14 @@ if (app()->environment('local')) {
     });
 
     // 2. Halaman Khusus Mahasiswa (Arahkan ke mahasiswa.letters.*)
-    Route::get('/letters/create', function (Request $r) use ($getPreviewUser) {
-      $user = $getPreviewUser($r);
-      $prodi = (string) ($user->prodi ?? 'S1 Keperawatan');
-
-      $officials = \Illuminate\Support\Facades\Schema::hasTable('officials')
-        ? \Illuminate\Support\Facades\DB::table('officials')->where('is_active', true)->orderByDesc('id')->get()
-        : collect();
-
-      $waket3 = $officials->firstWhere('role_key', 'WAKET_3');
-      $kaprodi = $officials->first(fn($o) => ($o->role_key ?? null) === 'KAPRODI' && ($o->prodi ?? null) === $prodi)
-        ?? $officials->firstWhere('role_key', 'KAPRODI');
-
-      $activeAcademicYear = \Illuminate\Support\Facades\Schema::hasTable('academic_years')
-        ? \Illuminate\Support\Facades\DB::table('academic_years')->orderByDesc('is_active')->orderByDesc('id')->first()
-        : null;
-
-      return view('mahasiswa.letters.create', [
-        'previewUser' => $user,
-        'officials' => $officials,
-        'waket3' => $waket3,
-        'kaprodi' => $kaprodi,
-        'activeAcademicYear' => $activeAcademicYear,
-      ]);
-    });
-
-    Route::get('/letters/{id}/confirmation', fn(Request $r, string $id) => view('mahasiswa.letters.confirmation', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
+    Route::get('/letters/create', fn(Request $r) => $mahasiswaPage('letters.create', [
+      'source' => is_string($r->query('dari')) ? MahasiswaSampleData::find($r->query('dari')) : null,
     ]));
-
-    Route::get('/letters/{id}', fn(Request $r, string $id) => view('mahasiswa.letters.show', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-
-    Route::get('/letters/{id}/edit', fn(Request $r, string $id) => view('mahasiswa.letters.edit', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-
-    Route::get('/letters/{id}/resubmit-confirmation', fn(Request $r, string $id) => view('mahasiswa.letters.resubmit-confirmation', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-
-    Route::get('/letters/{id}/preview', fn(Request $r, string $id) => view('mahasiswa.letters.preview', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
+    Route::get('/letters/{id}/confirmation', $mahasiswaLetterPage('confirmation'));
+    Route::get('/letters/{id}', $mahasiswaLetterPage('show'));
+    Route::get('/letters/{id}/edit', $mahasiswaLetterPage('edit'));
+    Route::get('/letters/{id}/resubmit-confirmation', $mahasiswaLetterPage('resubmit-confirmation'));
+    Route::get('/letters/{id}/preview', $mahasiswaLetterPage('preview'));
 
     Route::get('/activity', fn(Request $r) => view('sidedes.activity', [
       'previewUser' => $getPreviewUser($r),

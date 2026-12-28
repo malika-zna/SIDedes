@@ -53,6 +53,10 @@ class LetterController
       ]);
     }
 
+    if ($request->user()->role === 'MAHASISWA') {
+      return view('mahasiswa.dashboard', ['stats' => $stats, 'recentLetters' => $letters]);
+    }
+
     return view('shared.dashboard', [
       'types' => self::TYPES,
       'categories' => $this->categoriesMap(),
@@ -100,6 +104,22 @@ class LetterController
     abort_unless(in_array($request->user()->role, ['MAHASISWA', 'HRD'], true), 403);
     $stats = $this->statsFor($request);
     $role = strtolower($request->user()->role);
+
+    // "Ajukan lagi dengan data ini" dari Arsip surat mengirim ?dari={id surat}.
+    $source = $request->query('dari');
+    $source = is_string($source) && Str::isUuid($source) ? $this->findLetterOrFail($request, $source) : null;
+
+    return view("{$role}.letters.create", $this->formData($request) + [
+      'types' => self::TYPES,
+      'stats' => $stats,
+      'pendingCount' => $stats['pending'],
+      'source' => $source,
+    ]);
+  }
+
+  /** Pejabat dan tahun akademik yang terisi otomatis pada formulir. */
+  private function formData(Request $request): array
+  {
     $studentProdi = (string) ($request->user()->prodi ?? 'S1 Keperawatan');
 
     $officials = Schema::hasTable('officials')
@@ -113,14 +133,12 @@ class LetterController
       ? DB::table('academic_years')->orderByDesc('is_active')->orderByDesc('id')->first()
       : null;
 
-    return view("{$role}.letters.create", [
-      'types' => self::TYPES,
-      'pendingCount' => $stats['pending'],
+    return [
       'officials' => $officials,
       'waket3' => $waket3,
       'kaprodi' => $kaprodi,
       'activeAcademicYear' => $activeAcademicYear,
-    ]);
+    ];
   }
 
   private function pickOfficial($officials, string $roleKey, ?string $prodi = null): ?object
@@ -178,6 +196,7 @@ class LetterController
 
     return view('mahasiswa.letters.confirmation', [
       'letter' => $letter,
+      'stats' => $stats,
       'pendingCount' => $stats['pending'],
     ]);
   }
@@ -200,8 +219,10 @@ class LetterController
 
     return view($view, [
       'types' => self::TYPES,
+      'stats' => $stats,
       'pendingCount' => $stats['pending'],
       'letter' => $letter,
+      'activity' => $this->history($id),
     ]);
   }
 
@@ -213,8 +234,9 @@ class LetterController
 
     $stats = $this->statsFor($request);
 
-    return view('mahasiswa.letters.edit', [
+    return view('mahasiswa.letters.edit', $this->formData($request) + [
       'letter' => $letter,
+      'stats' => $stats,
       'pendingCount' => $stats['pending'],
     ]);
   }
@@ -275,6 +297,8 @@ class LetterController
 
     return view('mahasiswa.letters.resubmit-confirmation', [
       'letter' => $letter,
+      'stats' => $stats,
+      'activity' => $this->history($id),
       'pendingCount' => $stats['pending'],
     ]);
   }
@@ -286,6 +310,7 @@ class LetterController
 
     return view('mahasiswa.letters.preview', [
       'letter' => $letter,
+      'stats' => $stats,
       'pendingCount' => $stats['pending'],
     ]);
   }
@@ -407,10 +432,11 @@ class LetterController
     ]);
   }
 
+  // Arsip dan bantuan dipakai BAAK dan mahasiswa, tampilannya mengikuti peran.
   public function baakArchive(Request $request)
   {
-    abort_unless($request->user()->role === 'BAAK', 404);
-    return view('baak.archive', [
+    abort_unless(in_array($request->user()->role, ['BAAK', 'MAHASISWA'], true), 404);
+    return view(strtolower($request->user()->role) . '.archive', [
       'letters' => $this->baseListQuery($request)->where('letters.status', 'Terbit')->get()
         ->map(fn($row) => $this->formatLetter($row)),
       'stats' => $this->statsFor($request),
@@ -419,8 +445,8 @@ class LetterController
 
   public function baakHelp(Request $request)
   {
-    abort_unless($request->user()->role === 'BAAK', 404);
-    return view('baak.help', ['stats' => $this->statsFor($request)]);
+    abort_unless(in_array($request->user()->role, ['BAAK', 'MAHASISWA'], true), 404);
+    return view(strtolower($request->user()->role) . '.help', ['stats' => $this->statsFor($request)]);
   }
 
   // =========================================================================
@@ -814,6 +840,11 @@ class LetterController
       'token_hash' => hash('sha256', $token),
       'pdf_base64' => base64_encode($pdf->output()),
     ];
+  }
+
+  private function history(string $id)
+  {
+    return DB::table('letter_activity')->where('letter_id', $id)->orderBy('id')->get(['action', 'created_at']);
   }
 
   private function audit(Request $request, string $id, string $action): void

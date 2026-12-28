@@ -1,4 +1,4 @@
-@props(['label', 'tone' => null])
+@props(['label', 'tone' => null, 'icon' => null])
 @php
   $tone ??= match (true) {
     in_array($label, ['Menunggu', 'Menunggu diambil']) => 'amber',
@@ -15,4 +15,4 @@
     'soft' => 'bg-baak-soft text-baak-green',
   ];
 @endphp
-<span {{ $attributes->class(['inline-flex shrink-0 items-center rounded-xl px-2 py-1 text-[11px]/[16px] font-bold whitespace-nowrap', $colors[$tone]]) }}>{{ $label }}</span>
+<span {{ $attributes->class(['inline-flex shrink-0 items-center rounded-xl px-2 py-1 text-[11px]/[16px] font-bold whitespace-nowrap', $colors[$tone]]) }}>@if($icon)<x-baak.icon :name="$icon" />@endif{{ $label }}</span>

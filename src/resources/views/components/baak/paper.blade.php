@@ -1,4 +1,4 @@
-@props(['tag', 'heading', 'reference', 'rows', 'purpose', 'date', 'footnote'])
+@props(['tag', 'heading', 'reference', 'rows', 'purpose', 'date', 'footnote', 'statement' => 'Mahasiswa tersebut tercatat aktif pada semester berjalan.'])
 <article class="mx-auto flex min-h-[614px] w-full max-w-[434px] flex-col gap-[13px] rounded-sm border border-[#d5e6df] bg-white px-[35px] py-[31px] text-[12px]/[18px] shadow-[0_4px_14px_#261c361f]">
   <p class="self-start rounded-xl bg-baak-head px-2 py-1 text-[10px]/[14px] font-bold tracking-[0.8px] whitespace-pre-wrap text-baak-green">{{ $tag }}</p>
   <div>
@@ -17,7 +17,7 @@
       <dd class="font-semibold break-words">{{ $value }}</dd>
     @endforeach
   </dl>
-  <p>Mahasiswa tersebut tercatat aktif pada semester berjalan. {{ $purpose }}</p>
+  <p>{{ $statement }} {{ $purpose }}</p>
   <p>Demikian surat keterangan ini dibuat untuk digunakan sebagaimana mestinya.</p>
   <div class="mt-auto">
     <p class="font-semibold">Malang, {{ $date }}</p>

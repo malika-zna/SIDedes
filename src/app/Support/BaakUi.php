@@ -14,11 +14,11 @@ final class BaakUi
     return request()->is('preview/*');
   }
 
-  public static function url(string $path, array $query = []): string
+  public static function url(string $path, array $query = [], string $role = 'BAAK'): string
   {
     if (self::isPreview()) {
       $path = '/preview' . ($path === '/' ? '/dashboard' : $path);
-      $query = ['role' => 'BAAK'] + $query;
+      $query = ['role' => $role] + $query;
     }
     $query = array_filter($query, fn($value) => $value !== null && $value !== '');
 

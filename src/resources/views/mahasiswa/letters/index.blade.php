@@ -1,171 +1,98 @@
-@extends('layouts.sidedes', ['title' => 'Pengajuan Saya · SIDedes', 'breadcrumb' => 'Pengajuan saya'])
+@extends('layouts.mahasiswa', ['breadcrumb' => 'Pengajuan saya', 'active' => 'letters'])
 
 @section('content')
-@php
-  $isPreview = isset($previewUser);
-  $role = ($previewUser ?? auth()->user())?->role ?? 'MAHASISWA';
+  @php
+    use App\Support\BaakUi;
+    use App\Support\MahasiswaUi;
 
-  $detailUrl = fn($id) => $isPreview
-    ? url("/preview/letters/{$id}?role={$role}")
-    : route('letters.show', $id);
+    $isPreview = BaakUi::isPreview();
+    $all = collect($letters)->map(function ($item) {
+      $data = BaakUi::letter($item);
+      $data->created_at = $item->created_at;
 
-  $dashUrl = $isPreview
-    ? url("/preview/dashboard?role={$role}")
-    : route('dashboard');
+      return $data;
+    })->values();
+    $groups = [
+      '' => ['Semua', $all],
+      'proses' => ['Dalam proses', $all->whereIn('status', ['Menunggu', 'Diverifikasi'])],
+      'revisi' => ['Perlu revisi', $all->where('status', 'Perlu revisi')],
+      'terbit' => ['Terbit', $all->where('status', 'Terbit')],
+    ];
+    $tab = is_string(request('tab')) && isset($groups[request('tab')]) ? request('tab') : '';
+    $visible = BaakUi::search($groups[$tab][1]->values(), is_string(request('q')) ? request('q') : '', ['ref', 'title']);
+    $rows = BaakUi::paginate(request('urut') === 'lama' ? $visible->reverse()->values() : $visible, 10);
+    $revisions = $groups['revisi'][1];
+  @endphp
 
-  $lettersIndexUrl = $isPreview
-    ? url("/preview/letters?role={$role}")
-    : route('letters.index');
+  <x-baak.heading title="Pengajuan saya" description="Pantau semua pengajuan surat dan lihat apa yang perlu Anda lakukan">
+    <x-baak.button :href="MahasiswaUi::url('/letters/create')" variant="primary" icon="plus-white-16">Ajukan surat</x-baak.button>
+  </x-baak.heading>
 
-  $badgeConfig = [
-    'Menunggu' => ['bg-[#fef3c7] text-[#92400e]', 'clock', 'Menunggu verifikasi'],
-    'Menunggu Verifikasi' => ['bg-[#fef3c7] text-[#92400e]', 'clock', 'Menunggu verifikasi'],
-    'Diverifikasi' => ['bg-[#f3e8ff] text-[#6b21a8]', 'clock', 'Diverifikasi'],
-    'Perlu revisi' => ['bg-[#e0e7ff] text-[#3730a3]', 'help', 'Perlu revisi'],
-    'Terbit' => ['bg-[#dcfce7] text-[#166534]', 'check', 'Terbit'],
-  ];
-@endphp
+  @if($revisions->isNotEmpty())
+    <section class="flex flex-wrap items-center gap-3 rounded-[22px] bg-[#fde8e4] px-4 py-3">
+      <span class="shrink-0 rounded-[11px] bg-white p-[7px]"><x-baak.icon name="edit-red-16" /></span>
+      <div class="min-w-0 flex-1 basis-52">
+        <h2 class="text-[14px]/[19px] font-semibold">{{ $revisions->count() }} pengajuan perlu diperbaiki</h2>
+        <p class="mt-[3px] text-[13px]/[18px] text-baak-muted">BAAK meminta perbaikan pada {{ $revisions->first()->title }}, {{ $revisions->first()->ref }}</p>
+      </div>
+      <x-baak.button :href="MahasiswaUi::letterUrl($revisions->first()->id)" icon="arrow-green-16">Perbaiki pengajuan</x-baak.button>
+    </section>
+  @endif
 
-@if(($previewUser ?? auth()->user())?->role === 'BAAK') @include('baak.letters.index')
-@else
-  <!-- Header -->
-  <div>
-    <p class="text-[11px] font-bold tracking-[.12em] text-[#6b21a8] uppercase">LAYANAN SURAT / KONFIRMASI</p>
-    <h1 class="mt-1 text-[28px] leading-tight font-bold tracking-tight text-[#18181b]">Pengajuan Saya</h1>
-    <p class="mt-1 text-sm text-[#71717a]">Simpan nomor pengajuan untuk melacak surat akademik Anda.</p>
+  <x-baak.card class="overflow-hidden">
+    <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+      <x-baak.section-title title="Riwayat pengajuan" description="Pilih pengajuan untuk melihat tahapan prosesnya" />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Status pengajuan" class="flex flex-wrap gap-2">
+          @foreach($groups as $value => [$label, $items])
+            <x-baak.tab :href="MahasiswaUi::url('/letters', ['tab' => $value])" :active="$tab === $value">{{ $label }} ({{ $items->count() }})</x-baak.tab>
+          @endforeach
+        </nav>
+        <x-baak.filters search="Cari nomor atau jenis surat" width="205px" :options="['lama' => 'Terlama lebih dulu']" option-name="urut" option-label="Terbaru lebih dulu" />
+      </div>
+    </div>
+
+    <x-baak.table min-width="960px" :columns="['No. pengajuan' => 130, 'Jenis surat' => 230, 'Keperluan' => null, 'Tanggal diajukan' => 110, 'Status' => 100, 'Tindakan' => 84]"
+      :empty="$rows->isEmpty() ? ($all->isEmpty() ? 'Belum ada pengajuan. Mulai dari tombol Ajukan surat.' : 'Tidak ada pengajuan yang cocok') : null">
+      @foreach($rows as $item)
+        <tr @class(['bg-baak-row' => $loop->first])>
+          <td class="font-semibold"><a href="{{ MahasiswaUi::letterUrl($item->id) }}" class="text-baak-green hover:underline">{{ $item->ref }}</a></td>
+          <td class="font-semibold text-baak-ink">{{ $item->title }}</td>
+          <td>{{ $item->purpose }}</td>
+          <td>{{ BaakUi::date($item->created_at) }}</td>
+          <td><x-baak.badge :label="$item->status" /></td>
+          <td>
+            @if($item->status === 'Terbit')
+              <x-mahasiswa.download :id="$item->id" :about="$item->ref" />
+            @elseif(in_array($item->status, ['Perlu revisi', 'Draft'], true))
+              <x-baak.row-action :href="MahasiswaUi::letterUrl($item->id, 'edit')" :about="$item->ref">{{ $item->status === 'Draft' ? 'Lengkapi' : 'Perbaiki' }}</x-baak.row-action>
+            @else
+              <x-baak.row-action :href="MahasiswaUi::letterUrl($item->id)" :about="$item->ref">Lihat status</x-baak.row-action>
+            @endif
+          </td>
+        </tr>
+      @endforeach
+    </x-baak.table>
+    <x-baak.pager :rows="$rows" noun="pengajuan" />
+  </x-baak.card>
+
+  <div class="grid gap-3.5 lg:grid-cols-2">
+    <x-baak.card class="flex items-center gap-2.5 px-[18px] py-3.5">
+      <span class="shrink-0 self-start rounded-[11px] bg-baak-soft p-[7px]"><x-baak.icon name="bell-green-16" /></span>
+      <div class="min-w-0 flex-1">
+        <h2 class="text-[13px]/[18px] font-semibold">Kabar lewat WhatsApp</h2>
+        <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">{{ $isPreview ? 'Anda dikabari setiap status surat berubah' : 'Belum tersedia. Pantau status surat di halaman ini' }}</p>
+      </div>
+      @if($isPreview)
+        <button type="button" data-unavailable="Kabar lewat WhatsApp belum tersedia" aria-label="Kabar lewat WhatsApp" class="cursor-pointer"><x-baak.icon name="toggle-on" /></button>
+      @endif
+    </x-baak.card>
+    <x-baak.card class="flex items-start gap-2.5 px-[18px] py-3.5">
+      <span class="shrink-0 rounded-[11px] bg-[#fff2d6] p-[7px]"><x-baak.icon name="clock-amber-16" /></span>
+      <div class="min-w-0">
+        <h2 class="text-[13px]/[18px] font-semibold">Biasanya selesai dalam 1–2 hari kerja</h2>
+        <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">Bisa lebih lama jika penanda tangan sedang tidak di tempat</p>
+      </div>
+    </x-baak.card>
   </div>
-
-  <!-- Stepper 3 Langkah -->
-  <div class="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#e5e7eb] bg-white p-4 sm:grid-cols-3">
-    <div class="flex items-center gap-3">
-      <span
-        class="grid size-7 shrink-0 place-items-center rounded-full bg-[#dcfce7] text-xs font-bold text-[#15803d]">✓</span>
-      <div>
-        <div class="text-xs font-bold text-[#18181b]">Pilih jenis surat</div>
-        <div class="text-[11px] text-[#71717a]">Tentukan surat yang dibutuhkan</div>
-      </div>
-    </div>
-    <div class="flex items-center gap-3">
-      <span
-        class="grid size-7 shrink-0 place-items-center rounded-full bg-[#dcfce7] text-xs font-bold text-[#15803d]">✓</span>
-      <div>
-        <div class="text-xs font-bold text-[#18181b]">Isi formulir</div>
-        <div class="text-[11px] text-[#71717a]">Lengkapi data pengajuan</div>
-      </div>
-    </div>
-    <div class="flex items-center gap-3">
-      <span
-        class="grid size-7 shrink-0 place-items-center rounded-full bg-[#2c1a47] text-xs font-bold text-white">3</span>
-      <div>
-        <div class="text-xs font-bold text-[#18181b]">Konfirmasi</div>
-        <div class="text-[11px] text-[#71717a]">Terima nomor pengajuan</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Konten Utama: Daftar Kartu Kiri + Panel Samping Kanan -->
-  <div class="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
-    <!-- Daftar Kartu Pengajuan -->
-    <div class="space-y-4">
-      @forelse($letters as $letter)
-        @php
-          $status = $letter->status ?? 'Menunggu verifikasi';
-          [$badgeStyle, $badgeIcon, $badgeLabel] = $badgeConfig[$status] ?? ['bg-[#fef3c7] text-[#92400e]', 'clock', $status];
-        @endphp
-
-        <section class="rounded-xl border border-[#e5e7eb] bg-white p-6">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p class="text-[10px] font-bold tracking-[.12em] text-[#71717a] uppercase">NOMOR PENGAJUAN</p>
-              <div class="mt-1 text-2xl font-bold tracking-tight text-[#18181b]">{{ $letter->number ?? 'AKD-2026-048' }}
-              </div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold {{ $badgeStyle }}">
-              @include('partials.icon', ['name' => $badgeIcon, 'size' => 14]) {{ $badgeLabel }}
-            </span>
-          </div>
-
-          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <div class="text-xs text-[#71717a]">Jenis surat</div>
-              <div class="mt-0.5 text-sm font-semibold text-[#18181b]">
-                {{ $categories[$letter->category]['name'] ?? $letter->title ?? 'Surat Aktif Kuliah' }}
-              </div>
-            </div>
-            <div>
-              <div class="text-xs text-[#71717a]">Dikirim pada</div>
-              <div class="mt-0.5 text-sm font-semibold text-[#18181b]">
-                {{ $letter->created_at ? $letter->created_at->translatedFormat('d F Y, H.i') : '23 Desember 2026, 09.42' }}
-                WIB
-              </div>
-            </div>
-            <div>
-              <div class="text-xs text-[#71717a]">Pemohon</div>
-              <div class="mt-0.5 text-sm font-semibold text-[#18181b]">
-                {{ $letter->applicant_name ?? ($previewUser ?? auth()->user())?->name ?? 'Nadia Putri' }}
-              </div>
-            </div>
-            <div>
-              <div class="text-xs text-[#71717a]">Keperluan</div>
-              <div class="mt-0.5 text-sm font-semibold text-[#18181b]">{{ $letter->purpose ?? 'Beasiswa' }}</div>
-            </div>
-          </div>
-
-          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f5f9] pt-5">
-            <a href="{{ $dashUrl }}"
-              class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#e5e7eb] bg-white px-4 text-xs font-semibold text-[#18181b] hover:bg-slate-50">
-              ← Kembali ke dasbor
-            </a>
-            <a href="{{ $detailUrl($letter->id) }}"
-              class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#d9f972] px-4 text-xs font-semibold text-[#18181b] hover:bg-[#e3fc92]">
-              Lihat status pengajuan →
-            </a>
-          </div>
-        </section>
-      @empty
-        <section class="rounded-xl border border-[#e5e7eb] bg-white p-8 text-center">
-          <p class="text-sm font-semibold text-[#18181b]">Belum ada pengajuan surat</p>
-          <p class="mt-1 text-xs text-[#71717a]">Silakan ajukan surat baru melalui menu Ajukan surat.</p>
-          <a href="{{ $isPreview ? url('/preview/letters/create?role=MAHASISWA') : route('letters.create') }}"
-            class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#d9f972] px-4 text-xs font-semibold text-[#18181b] hover:bg-[#e3fc92]">
-            Ajukan surat sekarang
-          </a>
-        </section>
-      @endforelse
-    </div>
-
-    <!-- Panel Samping Kanan -->
-    <aside class="rounded-xl border border-[#e5e7eb] bg-white p-5">
-      <p class="text-[10px] font-bold tracking-[.12em] text-[#71717a] uppercase">SETELAH PENGAJUAN</p>
-      <h3 class="mt-1.5 text-base font-bold text-[#18181b]">Apa selanjutnya?</h3>
-
-      <div class="mt-4 space-y-3.5">
-        <div class="flex items-start gap-2.5">
-          <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[#f3e8ff] text-[#6b21a8]">
-            @include('partials.icon', ['name' => 'shield', 'size' => 14])
-          </span>
-          <div>
-            <div class="text-xs font-semibold text-[#18181b]">BAAK memeriksa pengajuan</div>
-            <p class="mt-0.5 text-xs text-[#71717a]">Pantau jika ada data yang harus diperbaiki.</p>
-          </div>
-        </div>
-
-        <div class="flex items-start gap-2.5">
-          <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[#dcfce7] text-[#15803d]">
-            @include('partials.icon', ['name' => 'check', 'size' => 14])
-          </span>
-          <div>
-            <div class="text-xs font-semibold text-[#18181b]">Unduh surat setelah terbit</div>
-            <p class="mt-0.5 text-xs text-[#71717a]">Surat dapat diunduh dari detail pengajuan setelah diterbitkan.</p>
-          </div>
-        </div>
-      </div>
-
-      <a href="{{ $lettersIndexUrl }}"
-        class="mt-5 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-xs font-semibold text-[#18181b] hover:bg-slate-100">
-        @include('partials.icon', ['name' => 'clock', 'size' => 14]) Lacak di Pengajuan saya
-      </a>
-    </aside>
-  </div>
-  @endsection
-@endif
+@endsection
