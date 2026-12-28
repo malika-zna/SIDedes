@@ -1,112 +1,55 @@
-@extends('layouts.sidedes', ['title' => 'Konfirmasi Penerbitan · SIDedes', 'breadcrumb' => 'Antrean verifikasi'])
+@extends('layouts.baak', ['breadcrumb' => 'Antrean verifikasi', 'active' => 'queue'])
 
 @section('content')
   @php
-    $isPreview = isset($previewUser);
-    $id = $letter->id ?? '01941234-5678-7000-8000-000000000001';
-    $backUrl = $isPreview ? url("/preview/letters/{$id}/template-preview?role=BAAK") : route('baak.letters.template-preview', $id);
-    $publishUrl = $isPreview ? url("/preview/letters/{$id}/published?role=BAAK") : route('baak.letters.publish', $id);
+    use App\Support\BaakUi;
+
+    $isPreview = BaakUi::isPreview();
+    $data = BaakUi::letter($letter);
+    $identity = collect([$data->name, $data->nim, $data->prodi])->reject(fn($value) => $value === '—')->implode(', ');
+    $checks = [
+      ['Data mahasiswa telah diverifikasi', $identity],
+      ['Draf dari template sudah siap', "{$data->file}, 1 halaman"],
+    ];
   @endphp
 
-  <div>
-    <p class="text-[11px] font-bold tracking-wider uppercase" style="color: #6b21a8;">SIDEDES / BAAK / PENERBITAN SURAT
-    </p>
-    <h1 class="mt-1 text-3xl font-bold tracking-tight text-zinc-900">Konfirmasi penerbitan</h1>
-    <p class="mt-1 text-sm text-zinc-500">Periksa sekali lagi sebelum surat tersedia untuk diunduh oleh mahasiswa.</p>
-  </div>
+  <x-baak.heading title="Konfirmasi penerbitan" description="Periksa sekali lagi sebelum surat tersedia untuk diunduh oleh mahasiswa" />
+  <x-baak.banner :title="$data->title" :letter="$data" :badges="['Diverifikasi']" />
 
-  <div class="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
-    <form method="{{ $isPreview ? 'GET' : 'POST' }}" action="{{ $publishUrl }}"
-      class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      @if(!$isPreview) @csrf @endif
+  <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
+    <x-baak.card class="px-[19px] py-[17px]">
+      <form method="{{ $isPreview ? 'GET' : 'POST' }}" class="flex flex-col gap-4"
+        action="{{ $isPreview ? url("/preview/letters/{$data->id}/published") : route('baak.letters.publish', $data->id) }}">
+        @if($isPreview)
+          <input type="hidden" name="role" value="BAAK">
+          @if(request()->boolean('resubmitted'))<input type="hidden" name="resubmitted" value="1">@endif
+        @else
+          @csrf
+        @endif
 
-      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5 text-white"
-        style="background: linear-gradient(90deg, #2c1a47 0%, #412866 100%);">
-        <div class="flex items-center gap-3.5">
-          <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">
-            @include('partials.icon', ['name' => 'file', 'size' => 19])
-          </span>
-          <div>
-            <h2 class="text-lg font-bold">{{ $letter->title ?? 'Surat Aktif Kuliah' }}</h2>
-            <p class="text-xs text-purple-200">{{ $letter->number ?? 'AKD-2026-048' }} ·
-              {{ $letter->applicant_name ?? 'Nadia Putri' }}</p>
-          </div>
-        </div>
-        <span class="rounded-full px-3 py-1 text-xs font-semibold"
-          style="background-color: #f3e8ff; color: #6b21a8;">Diverifikasi</span>
-      </div>
+        <x-baak.section-title :title="'Terbitkan ' . $data->title . '?'" :description="'Surat akan diterbitkan untuk ' . $data->name . ' dari pengajuan ' . $data->ref" />
 
-      <div class="p-6">
-        <h3 class="text-base font-bold text-zinc-900">Terbitkan {{ $letter->title ?? 'Surat Aktif Kuliah' }}?</h3>
-        <p class="mt-0.5 text-xs text-zinc-500">Surat akan diterbitkan untuk
-          {{ $letter->applicant_name ?? 'Nadia Putri' }} dari pengajuan {{ $letter->number ?? 'AKD-2026-048' }}.</p>
+        <ul class="flex flex-col gap-2.5 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
+          @foreach($checks as [$title, $description])
+            <li class="flex items-center gap-2.5">
+              <span class="shrink-0 rounded-[11px] bg-[#dff4e3] p-[7px]"><x-baak.icon name="doc-success-17" /></span>
+              <div class="min-w-0">
+                <p class="text-[13px]/[18px] font-bold">{{ $title }}</p>
+                <p class="mt-0.5 text-[12px]/[17px] break-words text-baak-muted">{{ $description }}</p>
+              </div>
+            </li>
+          @endforeach
+        </ul>
 
-        <div class="mt-4 space-y-3">
-          <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
-            <span class="grid size-8 place-items-center rounded-lg" style="background-color: #dcfce7; color: #15803d;">
-              @include('partials.icon', ['name' => 'check', 'size' => 15])
-            </span>
-            <div>
-              <div class="font-bold text-zinc-900">Data mahasiswa telah diverifikasi</div>
-              <div class="text-zinc-500">{{ $letter->applicant_name ?? 'Nadia Putri' }} · 23104027 · S1 Keperawatan</div>
-            </div>
-          </div>
+        <x-baak.note title="Setelah diterbitkan" icon="send-green-16">Status menjadi Terbit dan mahasiswa dapat mengunduh PDF dari Pengajuan saya</x-baak.note>
+        <div class="h-px bg-baak-line"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <x-baak.button :href="BaakUi::letterUrl($data->id, 'template-preview')">Kembali ke pratinjau</x-baak.button>
+          <x-baak.button type="submit" variant="primary" icon="send-white-16">Ya, terbitkan surat</x-baak.button>
+        </div>
+      </form>
+    </x-baak.card>
 
-          <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
-            <span class="grid size-8 place-items-center rounded-lg" style="background-color: #dcfce7; color: #15803d;">
-              @include('partials.icon', ['name' => 'file', 'size' => 15])
-            </span>
-            <div>
-              <div class="font-bold text-zinc-900">Draf dari templat sudah siap</div>
-              <div class="text-zinc-500">Surat Aktif Kuliah.pdf · 1 halaman</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 rounded-xl border p-3.5 text-xs"
-          style="border-color: #bbf7d0; background-color: #f0fdf4; color: #166534;">
-          <div class="font-bold">Setelah diterbitkan</div>
-          <p class="mt-0.5">Status menjadi Terbit dan mahasiswa dapat mengunduh PDF dari Pengajuan saya.</p>
-        </div>
-
-        <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-5">
-          <a href="{{ $backUrl }}"
-            class="inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-zinc-900 hover:bg-slate-50">
-            Kembali ke pratinjau
-          </a>
-          <button type="submit" style="background-color: #d9f972;"
-            class="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-xs font-semibold text-zinc-900">
-            Ya, terbitkan surat
-          </button>
-        </div>
-      </div>
-    </form>
-
-    <aside class="rounded-xl border border-slate-200 bg-white p-5">
-      <p class="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">INFORMASI PENGAJUAN</p>
-      <h3 class="mt-1.5 text-base font-bold text-zinc-900">Rincian pengajuan</h3>
-      <dl class="mt-4 space-y-3 text-xs">
-        <div>
-          <dt class="text-zinc-500">Nomor pengajuan</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->number ?? 'AKD-2026-048' }}</dd>
-        </div>
-        <div>
-          <dt class="text-zinc-500">Pemohon</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->applicant_name ?? 'Nadia Putri' }} · 23104027</dd>
-        </div>
-        <div>
-          <dt class="text-zinc-500">Keperluan</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->purpose ?? 'Beasiswa' }}</dd>
-        </div>
-        <div>
-          <dt class="text-zinc-500">Ditujukan kepada</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->recipient ?? 'Panitia Seleksi Beasiswa' }}</dd>
-        </div>
-        <div>
-          <dt class="text-zinc-500">Unit pemroses</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">BAAK</dd>
-        </div>
-      </dl>
-    </aside>
+    <x-baak.details :letter="$data" />
   </div>
 @endsection

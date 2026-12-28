@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\BaakSampleData;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Endroid\QrCode\QrCode;
@@ -36,6 +37,21 @@ class LetterController
   {
     $letters = $this->baseListQuery($request)->limit(4)->get()->map(fn($row) => $this->formatLetter($row));
     $stats = $this->statsFor($request);
+
+    if ($request->user()->role === 'BAAK') {
+      return view('baak.dashboard', [
+        'stats' => $stats,
+        'pendingCount' => $stats['pending'],
+        'recentLetters' => $letters,
+        'categoryTotals' => $this->visible($request)
+          ->select('letters.category', DB::raw('COUNT(*) as total'))
+          ->groupBy('letters.category')
+          ->orderByDesc('total')
+          ->pluck('total', 'category')
+          ->mapWithKeys(fn($count, $code) => [self::TYPES[$code][0] ?? $code => (int) $count])
+          ->all(),
+      ]);
+    }
 
     return view('shared.dashboard', [
       'types' => self::TYPES,
@@ -379,6 +395,32 @@ class LetterController
       'letter' => $letter,
       'pendingCount' => $stats['pending'],
     ]);
+  }
+
+  public function baakTemplates(Request $request)
+  {
+    abort_unless($request->user()->role === 'BAAK', 404);
+    // Tabel template belum tersedia, jadi halaman ini masih memakai data contoh.
+    return view('baak.templates', [
+      'templates' => BaakSampleData::templates(),
+      'stats' => $this->statsFor($request),
+    ]);
+  }
+
+  public function baakArchive(Request $request)
+  {
+    abort_unless($request->user()->role === 'BAAK', 404);
+    return view('baak.archive', [
+      'letters' => $this->baseListQuery($request)->where('letters.status', 'Terbit')->get()
+        ->map(fn($row) => $this->formatLetter($row)),
+      'stats' => $this->statsFor($request),
+    ]);
+  }
+
+  public function baakHelp(Request $request)
+  {
+    abort_unless($request->user()->role === 'BAAK', 404);
+    return view('baak.help', ['stats' => $this->statsFor($request)]);
   }
 
   // =========================================================================

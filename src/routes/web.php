@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\LetterController;
 use App\Http\Middleware\AuthenticatedPortal;
+use App\Support\BaakSampleData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -36,14 +37,42 @@ if (app()->environment('local')) {
 
     $findLetter = fn(string $id) => $recentLetters->firstWhere('id', $id) ?? $recentLetters->first();
 
-    Route::get('/dashboard', fn(Request $r) => view('shared.dashboard', [
+    $isBaak = fn(Request $r) => $getPreviewUser($r)->role === 'BAAK';
+
+    // Data contoh khusus halaman BAAK
+    $baakPage = fn(Request $r, string $view, array $data = []) => view($view, $data + [
       'previewUser' => $getPreviewUser($r),
-      'recentLetters' => $recentLetters,
-      'categories' => $categories,
-    ]));
+      'stats' => BaakSampleData::stats(),
+    ]);
+    $baakLetterPage = fn(string $view) => fn(Request $r, string $id) => $baakPage($r, $view, [
+      'letter' => BaakSampleData::find($id) ?? BaakSampleData::queue($r->boolean('resubmitted'))->first(),
+    ]);
+
+    Route::get('/dashboard', fn(Request $r) => $isBaak($r)
+      ? $baakPage($r, 'baak.dashboard', [
+        'recentLetters' => BaakSampleData::recent(),
+        'categoryTotals' => BaakSampleData::categoryTotals(),
+      ])
+      : view('shared.dashboard', [
+        'previewUser' => $getPreviewUser($r),
+        'recentLetters' => $recentLetters,
+        'categories' => $categories,
+      ]));
+
+    Route::get('/templates', fn(Request $r) => $baakPage($r, 'baak.templates', ['templates' => BaakSampleData::templates()]));
+    Route::get('/archive', fn(Request $r) => $baakPage($r, 'baak.archive', ['letters' => BaakSampleData::archive()]));
+    Route::get('/help', fn(Request $r) => $baakPage($r, 'baak.help'));
 
     // 1. Daftar Surat (Otomatis pilih folder mahasiswa atau baak sesuai role)
-    Route::get('/letters', function (Request $r) use ($getPreviewUser, $recentLetters, $categories) {
+    Route::get('/letters', function (Request $r) use ($getPreviewUser, $recentLetters, $categories, $isBaak, $baakPage) {
+      if ($isBaak($r)) {
+        return $baakPage($r, 'baak.letters.index', [
+          'letters' => $r->query('status') === 'Terbit'
+            ? BaakSampleData::issued()
+            : BaakSampleData::queue($r->query('sub') === 'resubmitted' || $r->boolean('resubmitted')),
+        ]);
+      }
+
       $user = $getPreviewUser($r);
       $folder = strtolower($user->role); // 'mahasiswa' atau 'baak'
 
@@ -110,26 +139,11 @@ if (app()->environment('local')) {
       'activities' => collect(),
     ]));
 
-    Route::get('/letters/{id}/verify', fn(Request $r, string $id) => view('baak.letters.verify', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-    Route::get('/letters/{id}/request-revision', fn(Request $r, string $id) => view('baak.letters.revision', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-    Route::get('/letters/{id}/template-preview', fn(Request $r, string $id) => view('baak.letters.template-preview', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-    Route::get('/letters/{id}/publish-confirm', fn(Request $r, string $id) => view('baak.letters.publish-confirm', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
-    Route::get('/letters/{id}/published', fn(Request $r, string $id) => view('baak.letters.published', [
-      'previewUser' => $getPreviewUser($r),
-      'letter' => $findLetter($id),
-    ]));
+    Route::get('/letters/{id}/verify', $baakLetterPage('baak.letters.verify'));
+    Route::get('/letters/{id}/request-revision', $baakLetterPage('baak.letters.revision'));
+    Route::get('/letters/{id}/template-preview', $baakLetterPage('baak.letters.template-preview'));
+    Route::get('/letters/{id}/publish-confirm', $baakLetterPage('baak.letters.publish-confirm'));
+    Route::get('/letters/{id}/published', $baakLetterPage('baak.letters.published'));
 
     // --- RUTE PREVIEW KHUSUS ROLE HRD ---
     Route::get('/letters/{id}/hrd-review', function (Request $r, string $id) use ($getPreviewUser, $findLetter) {
@@ -300,6 +314,11 @@ Route::middleware(AuthenticatedPortal::class)->group(function () {
   // 6. Bukti Surat Berhasil Diterbitkan (Gambar 6)
   Route::get('/letters/{id}/published', [LetterController::class, 'publishedSummary'])
     ->whereUuid('id')->name('baak.letters.published');
+
+  // 7. Template Surat, Arsip Akademik & Pusat Bantuan
+  Route::get('/templates', [LetterController::class, 'baakTemplates'])->name('baak.templates');
+  Route::get('/archive', [LetterController::class, 'baakArchive'])->name('baak.archive');
+  Route::get('/help', [LetterController::class, 'baakHelp'])->name('baak.help');
 
   // --- RUTE KHUSUS ROLE HRD (Taruh di dalam AuthenticatedPortal) ---
   Route::get('/letters/{id}/hrd-review', [LetterController::class, 'hrdReviewDetail'])

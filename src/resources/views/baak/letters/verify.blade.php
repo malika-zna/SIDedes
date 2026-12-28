@@ -1,250 +1,104 @@
-@extends('layouts.sidedes', ['title' => 'Detail Verifikasi · SIDedes', 'breadcrumb' => 'Antrean verifikasi'])
+@extends('layouts.baak', ['breadcrumb' => 'Antrean verifikasi', 'active' => 'queue'])
 
 @section('content')
   @php
-    $isPreview = isset($previewUser);
-    $id = $letter->id ?? '01941234-5678-7000-8000-000000000001';
-    $isResubmitted = !empty($letter->is_resubmitted) || request()->boolean('resubmitted');
+    use App\Support\BaakUi;
 
-    $backUrl = $isPreview ? url('/preview/letters?role=BAAK') : route('letters.index');
-    $revisionUrl = $isPreview
-      ? url("/preview/letters/{$id}/request-revision?role=BAAK")
-      : route('baak.letters.revision-form', $id);
-    $previewUrl = $isPreview
-      ? url("/preview/letters/{$id}/template-preview?role=BAAK")
-      : route('baak.letters.template-preview', $id);
-
-    $applicantName = $letter->applicant_name ?? 'Nadia Putri';
-    $applicantNim = $letter->applicant_nim ?? '23104027';
-    $letterNumber = $letter->number ?? 'AKD-2026-048';
-    $purpose = $letter->purpose ?? 'Beasiswa';
-    $recipient = $letter->recipient ?? 'Panitia Seleksi Beasiswa';
-    $detail = $letter->detail ?? 'Persyaratan administrasi pendaftaran beasiswa.';
-    $previousDetail = $letter->previous_detail ?? $detail;
+    $data = BaakUi::letter($letter);
+    $issued = $data->status === 'Terbit';
+    $detailLines = explode("\n", $data->detail);
+    $warning = $data->warning ?? (in_array($data->detail, ['—', '-'], true) ? 'Pemohon belum mengisi keterangan tambahan' : null);
   @endphp
 
-  <div>
-    <p class="text-[11px] font-bold tracking-wider uppercase text-purple-800">
-      SIDEDES / BAAK / ANTREAN VERIFIKASI
-    </p>
-    <h1 class="mt-1 text-3xl font-bold tracking-tight text-zinc-900">Detail verifikasi</h1>
-    <p class="mt-1 text-sm text-zinc-500">
-      {{ $isResubmitted
-    ? 'Bandingkan keterangan sebelum dan sesudah revisi, lalu tentukan hasil pemeriksaan.'
-    : 'Cocokkan data mahasiswa dan keperluan surat sebelum memilih tindakan.' }}
-    </p>
-  </div>
+  <x-baak.heading title="Detail verifikasi" :description="$data->resubmitted
+    ? 'Bandingkan keterangan sebelum dan sesudah revisi, lalu tentukan hasil pemeriksaan'
+    : 'Cocokkan data mahasiswa dan keperluan surat sebelum memilih tindakan'" />
 
-  <div class="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
-    <div>
-      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {{-- Header Ungu --}}
-        <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5 text-white"
-          style="background: linear-gradient(90deg, #2c1a47 0%, #412866 100%);">
-          <div class="flex items-center gap-3.5">
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">
-              @include('partials.icon', ['name' => 'file', 'size' => 19])
-            </span>
-            <div>
-              <h2 class="text-lg font-bold">{{ $letter->title ?? 'Surat Aktif Kuliah' }}</h2>
-              <p class="text-xs text-purple-200">
-                {{ $letterNumber }} · {{ $applicantName }}
-              </p>
+  <x-baak.banner :title="$data->title" :letter="$data" :badges="$data->resubmitted ? ['Dikirim ulang', $data->status] : [$data->status]" />
+
+  <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
+    <div class="flex flex-col items-start gap-[18px]">
+      <x-baak.card class="flex w-full flex-col gap-[13px] px-[19px] py-[17px]">
+        @if($data->resubmitted)
+          <x-baak.section-title title="Perbandingan keterangan tambahan" description="Periksa apakah informasi yang diminta BAAK sudah ditambahkan" />
+          @if($data->note)
+            <x-baak.note title="Catatan BAAK sebelumnya" icon="edit-blue-16" tone="blue">{{ $data->note }}</x-baak.note>
+          @endif
+          <div class="grid gap-3 text-[13px]/[18px] sm:grid-cols-2">
+            <div class="flex flex-col gap-2 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
+              <h3 class="text-[12px]/[20px] font-bold text-baak-menu">Sebelum revisi</h3>
+              <p class="break-words whitespace-pre-line">{{ $data->previous_detail ?? '—' }}</p>
+              @if($data->previous_warning)<p class="text-[12px]/[17px] text-baak-muted">{{ $data->previous_warning }}</p>@endif
+            </div>
+            <div class="flex flex-col gap-2 rounded-[22px] border border-[#d6ecda] bg-[#eef9f0] px-[13px] py-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[12px]/[20px] font-bold text-[#24633a]">Sesudah revisi</h3>
+                @if(BaakUi::isPreview())<x-baak.badge label="Data contoh" tone="green" class="!py-0.5" />@endif
+              </div>
+              <p class="break-words">{{ $detailLines[0] }}</p>
+              @if(count($detailLines) > 1)
+                <p class="text-[12px]/[20px] font-semibold break-words whitespace-pre-line text-[#24633a]">{{ implode("\n", array_slice($detailLines, 1)) }}</p>
+              @endif
             </div>
           </div>
+          <div class="h-px bg-baak-line"></div>
+          <x-baak.section-title title="Data akademik terverifikasi" />
+        @else
+          <x-baak.section-title title="Tinjau berkas" description="Periksa ringkasan data akademik yang diambil dari profil mahasiswa" />
+        @endif
 
-          <div class="flex items-center gap-2">
-            @if ($isResubmitted)
-              <span class="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-800">
-                Dikirim ulang
-              </span>
-            @endif
-            <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-              {{ $letter->status ?? 'Menunggu' }}
-            </span>
+        <div class="flex flex-col gap-2.5 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
+          <div class="flex items-center gap-2.5">
+            <span class="rounded-[13px] bg-baak-soft p-2"><x-baak.icon name="doc-green-20" /></span>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-[14px]/[20px] font-bold">Ringkasan data akademik</h3>
+              <p class="text-[12px]/[17px] text-baak-muted">Sumber: profil mahasiswa SIDedes</p>
+            </div>
+            @if($data->nim !== '—')<x-baak.badge label="Data sesuai" />@endif
           </div>
+          <dl class="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+            <x-baak.field label="Nama lengkap">{{ $data->name }}</x-baak.field>
+            <x-baak.field label="NIM">{{ $data->nim }}</x-baak.field>
+            <x-baak.field label="Program studi">{{ $data->prodi }}</x-baak.field>
+            <x-baak.field label="Semester">{{ $data->semester }}</x-baak.field>
+          </dl>
         </div>
 
-        <div class="p-6">
-          @if ($isResubmitted)
-            {{-- Perbandingan Sebelum & Sesudah Revisi --}}
-            <h3 class="text-base font-bold text-zinc-900">Perbandingan keterangan tambahan</h3>
-            <p class="mt-0.5 text-xs text-zinc-500">
-              Periksa apakah informasi yang diminta BAAK sudah ditambahkan.
-            </p>
+        @unless($data->resubmitted)
+          <div class="h-px bg-baak-line"></div>
+          <x-baak.section-title title="Keperluan surat" description="Periksa informasi yang dibutuhkan untuk menyiapkan surat" />
+          <dl class="grid gap-x-4 gap-y-[13px] sm:grid-cols-2">
+            <x-baak.field label="Kategori keperluan">{{ $data->purpose }}</x-baak.field>
+            <x-baak.field label="Ditujukan kepada">{{ $data->recipient }}</x-baak.field>
+            <div class="sm:col-span-2"><x-baak.field label="Keterangan tambahan">{{ $data->detail }}</x-baak.field></div>
+          </dl>
+          @if($warning)
+            <x-baak.note title="Keterangan belum lengkap" icon="edit-blue-16" tone="blue">{{ $warning }}</x-baak.note>
+          @endif
+        @endunless
 
-            <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-800">
-              <div class="font-bold">Catatan BAAK sebelumnya</div>
-              <p class="mt-0.5">
-                {{ $letter->note ?? 'Tambahkan nama program beasiswa dan batas pengumpulan pada kolom Keterangan tambahan, lalu kirim ulang pengajuan.' }}
-              </p>
-            </div>
-
-            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div class="text-xs font-bold text-zinc-700">Sebelum revisi</div>
-                <p class="mt-2 text-xs text-zinc-800">{{ $previousDetail }}</p>
-                <p class="mt-2 text-[11px] text-zinc-400">
-                  Belum mencantumkan nama program dan batas pengumpulan.
-                </p>
-              </div>
-
-              <div class="rounded-xl border border-green-200 bg-green-50 p-4">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-zinc-900">Sesudah revisi</span>
-                  <span class="rounded bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-800">
-                    Diperbarui
-                  </span>
-                </div>
-                <p class="mt-2 text-xs text-zinc-800">{{ $detail }}</p>
-                <p class="mt-1.5 text-xs font-semibold text-green-800">
-                  Program beasiswa: Beasiswa Prestasi Kendedes 2027<br>
-                  Batas pengumpulan: 30 Desember 2026
-                </p>
-              </div>
-            </div>
-
-            <div class="mt-6 border-t border-slate-100 pt-5">
-              <h3 class="text-base font-bold text-zinc-900">Data akademik terverifikasi</h3>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          @if($issued)
+            <x-baak.button :href="BaakUi::letterUrl($data->id, 'published')" variant="primary" icon="chevron-white-16">Lihat bukti penerbitan</x-baak.button>
+          @elseif($data->resubmitted)
+            <x-baak.button :href="BaakUi::letterUrl($data->id, 'request-revision')" icon="edit-green-16">Minta revisi lagi</x-baak.button>
+            <x-baak.button :href="BaakUi::letterUrl($data->id, 'template-preview')" variant="primary" icon="chevron-white-16">Verifikasi &amp; lanjut ke pratinjau</x-baak.button>
           @else
-            {{-- Tinjau Berkas Normal --}}
-            <h3 class="text-base font-bold text-zinc-900">Tinjau berkas</h3>
-            <p class="mt-0.5 text-xs text-zinc-500">
-              Periksa ringkasan data akademik yang diambil dari profil mahasiswa.
-            </p>
+            <x-baak.button :href="BaakUi::letterUrl($data->id, 'request-revision')" variant="primary" icon="edit-white-16">Minta revisi</x-baak.button>
+            <x-baak.button :href="BaakUi::letterUrl($data->id, 'template-preview')" variant="muted" icon="chevron-muted-16">Lanjut ke pratinjau</x-baak.button>
           @endif
-
-          {{-- Ringkasan Data Akademik --}}
-          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <div class="flex items-center justify-between border-b border-slate-200/70 pb-3">
-              <div class="flex items-center gap-2.5">
-                <span class="grid size-8 place-items-center rounded-lg bg-purple-100 text-purple-800">
-                  @include('partials.icon', ['name' => 'file', 'size' => 15])
-                </span>
-                <div>
-                  <div class="text-xs font-bold text-zinc-900">Ringkasan data akademik</div>
-                  <div class="text-[11px] text-zinc-500">Sumber: profil mahasiswa SIDedes</div>
-                </div>
-              </div>
-              <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800">
-                Data sesuai
-              </span>
-            </div>
-
-            <dl class="mt-3.5 grid grid-cols-2 gap-4 text-xs">
-              <div>
-                <dt class="text-zinc-500">Nama lengkap</dt>
-                <dd class="mt-0.5 font-semibold text-zinc-900">{{ $applicantName }}</dd>
-              </div>
-              <div>
-                <dt class="text-zinc-500">NIM</dt>
-                <dd class="mt-0.5 font-semibold text-zinc-900">{{ $applicantNim }}</dd>
-              </div>
-              <div>
-                <dt class="text-zinc-500">Program studi</dt>
-                <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->study_program ?? 'S1 Keperawatan' }}</dd>
-              </div>
-              <div>
-                <dt class="text-zinc-500">Semester</dt>
-                <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letter->semester ?? '7' }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          @if (!$isResubmitted)
-            <div class="mt-6 border-t border-slate-100 pt-5">
-              <h3 class="text-base font-bold text-zinc-900">Keperluan surat</h3>
-              <p class="mt-0.5 text-xs text-zinc-500">
-                Periksa informasi yang dibutuhkan untuk menyiapkan surat.
-              </p>
-
-              <dl class="mt-4 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-                <div>
-                  <dt class="text-zinc-500">Kategori keperluan</dt>
-                  <dd class="mt-0.5 font-semibold text-zinc-900">{{ $purpose }}</dd>
-                </div>
-                <div>
-                  <dt class="text-zinc-500">Ditujukan kepada</dt>
-                  <dd class="mt-0.5 font-semibold text-zinc-900">{{ $recipient }}</dd>
-                </div>
-              </dl>
-
-              <div class="mt-4 text-xs">
-                <div class="text-zinc-500">Keterangan tambahan</div>
-                <div class="mt-0.5 font-semibold text-zinc-900">{{ $detail }}</div>
-              </div>
-
-              <div class="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-800">
-                <div class="font-bold">Keterangan belum lengkap</div>
-                <p class="mt-0.5">Nama program beasiswa dan batas pengumpulan belum dicantumkan.</p>
-              </div>
-            </div>
-          @endif
-
-          {{-- Tombol Aksi --}}
-          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
-            <a href="{{ $revisionUrl }}" @class([
-              'inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-xs font-semibold text-zinc-900 transition hover:opacity-90',
-              'border-slate-200 bg-white' => $isResubmitted,
-              'border-transparent bg-[#d9f972]' => !$isResubmitted,
-            ])>
-              @include('partials.icon', ['name' => 'edit', 'size' => 14])
-              <span>{{ $isResubmitted ? 'Minta revisi lagi' : 'Minta revisi' }}</span>
-            </a>
-
-            <a href="{{ $previewUrl }}" @class([
-              'inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-xs font-semibold text-zinc-900 transition hover:opacity-90',
-              'border-[#d9f972] bg-[#d9f972]' => $isResubmitted,
-              'border-slate-200 bg-white' => !$isResubmitted,
-            ])>
-              <span>{{ $isResubmitted ? '› Verifikasi & lanjut ke pratinjau' : '› Lanjut ke pratinjau' }}</span>
-            </a>
-          </div>
         </div>
-      </section>
+      </x-baak.card>
 
-      <div class="mt-4">
-        <a href="{{ $backUrl }}"
-          class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-zinc-900 hover:bg-slate-50">
-          Kembali ke antrean
-        </a>
-      </div>
+      <x-baak.button :href="BaakUi::url('/letters')">Kembali ke antrean</x-baak.button>
     </div>
 
-    {{-- Panel Samping Rincian Pengajuan --}}
-    <aside class="rounded-xl border border-slate-200 bg-white p-5">
-      <p class="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">INFORMASI PENGAJUAN</p>
-      <h2 class="mt-1 text-base font-bold text-zinc-900">Rincian pengajuan</h2>
-
-      <dl class="mt-4 space-y-3.5 divide-y divide-slate-100 text-xs">
-        <div class="pt-0">
-          <dt class="text-zinc-500">Nomor pengajuan</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $letterNumber }}</dd>
-        </div>
-        <div class="pt-3.5">
-          <dt class="text-zinc-500">Pemohon</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $applicantName }} · {{ $applicantNim }}</dd>
-        </div>
-        <div class="pt-3.5">
-          <dt class="text-zinc-500">Keperluan</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $purpose }}</dd>
-        </div>
-        <div class="pt-3.5">
-          <dt class="text-zinc-500">Ditujukan kepada</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">{{ $recipient }}</dd>
-        </div>
-        <div class="pt-3.5">
-          <dt class="text-zinc-500">Unit pemroses</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">BAAK</dd>
-        </div>
-        <div class="pt-3.5">
-          <dt class="text-zinc-500">{{ $isResubmitted ? 'Perbaikan dikirim ulang' : 'Diajukan' }}</dt>
-          <dd class="mt-0.5 font-semibold text-zinc-900">
-            {{ $isResubmitted ? '23 Desember 2026, 11.05 WIB' : '23 Desember 2026, 09.42 WIB' }}
-          </dd>
-        </div>
-      </dl>
-    </aside>
+    <x-baak.details :letter="$data">
+      @if($data->resubmitted && $data->resubmitted_at)
+        <x-baak.note title="Perbaikan dikirim ulang" icon="clock-green-16" tone="success">{{ BaakUi::dateTime($data->resubmitted_at) }}</x-baak.note>
+      @else
+        <x-baak.note title="Diajukan" icon="clock-green-16">{{ BaakUi::dateTime($data->created_at) }}</x-baak.note>
+      @endif
+    </x-baak.details>
   </div>
 @endsection
