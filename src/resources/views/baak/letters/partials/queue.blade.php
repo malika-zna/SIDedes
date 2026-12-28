@@ -3,11 +3,19 @@
 
   $tab = in_array(request('status'), ['Perlu revisi', 'Diverifikasi'], true) ? request('status') : 'Menunggu';
   $onlyResubmitted = request('sub') === 'resubmitted';
-  $oldestFirst = request('sort') === 'oldest';
+  $newestFirst = request('sort') === 'newest';
+  $term = is_string(request('q')) ? trim(request('q')) : '';
 
   $inTab = collect($letters)->filter(fn($item) => BaakUi::status($item->status) === $tab);
   $visible = $onlyResubmitted ? $inTab->filter(fn($item) => !empty($item->is_resubmitted)) : $inTab;
-  $visible = $oldestFirst ? $visible->sortBy('created_at') : $visible;
+  $visible = BaakUi::search($visible->map(function ($item) {
+    $item->ref = BaakUi::reference($item);
+
+    return $item;
+  })->values(), $term, ['ref', 'title', 'applicant_name']);
+  $since = fn($item) => $item->resubmitted_at ?? $item->created_at;
+  // Yang paling lama menunggu tampil lebih dulu supaya tidak terlewat.
+  $visible = $newestFirst ? $visible->sortByDesc($since) : $visible->sortBy($since);
   $rows = BaakUi::paginate($visible->values(), 6);
 
   $tabs = [
@@ -18,20 +26,20 @@
   $queueUrl = fn(array $query = []) => BaakUi::url('/letters', $query + [
     'status' => $tab,
     'sub' => $onlyResubmitted ? 'resubmitted' : null,
-    'sort' => $oldestFirst ? 'oldest' : null,
+    'sort' => $newestFirst ? 'newest' : null,
   ]);
 @endphp
 
 <x-baak.heading title="Antrean verifikasi" description="Tinjau pengajuan mahasiswa sebelum meminta revisi atau menerbitkan surat" />
 
-<div class="grid gap-3.5 sm:grid-cols-3">
-  <x-baak.stat label="Menunggu verifikasi" :value="$stats['pending']" icon="clock-amber-16" tone="amber" />
-  <x-baak.stat label="Perlu revisi" :value="$stats['revision']" icon="edit-red-16" tone="red" />
-  <x-baak.stat label="Surat terbit" :value="$stats['issued']" icon="send-success-16" tone="green" />
+<div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+  <x-baak.stat compact label="Menunggu verifikasi" :value="$stats['pending']" hint="Perlu Anda tinjau" icon="clock-amber-16" tone="amber" />
+  <x-baak.stat compact label="Perlu revisi" :value="$stats['revision']" hint="Menunggu perbaikan mahasiswa" icon="edit-red-16" tone="red" />
+  <x-baak.stat compact label="Surat terbit" :value="$stats['issued']" hint="Bisa diunduh atau diambil" icon="send-success-16" tone="green" />
 </div>
 
 <x-baak.card class="overflow-hidden">
-  <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+  <div class="flex flex-col gap-3.5 px-5 py-3.5">
     <x-baak.section-title title="Pengajuan akademik" :description="$onlyResubmitted
       ? 'Tinjau pengajuan yang dikirim ulang setelah mahasiswa melakukan perbaikan'
       : 'Pilih pengajuan untuk melihat data mahasiswa dan meninjau berkas'" />
@@ -41,13 +49,10 @@
           <x-baak.tab :href="BaakUi::url('/letters', ['status' => $value])" :active="$tab === $value">{{ $label }}</x-baak.tab>
         @endforeach
       </nav>
-      <a href="{{ $queueUrl(['sort' => $oldestFirst ? null : 'oldest']) }}"
-        class="inline-flex items-center gap-[7px] rounded-[17.5px] border border-baak-border bg-white px-[13px] py-2 text-[12px]/[17px] font-medium text-baak-muted transition hover:bg-baak-box">
-        <x-baak.icon name="calendar-15" />{{ $oldestFirst ? 'Terlama lebih dulu' : 'Terbaru lebih dulu' }}
-      </a>
+      <x-baak.filters search="Cari nama atau nomor" width="205px" :options="['newest' => 'Terbaru lebih dulu']" option-name="sort" option-label="Terlama lebih dulu" />
     </div>
     @if($onlyResubmitted)
-      <div class="flex flex-wrap items-center gap-2.5 rounded-[20px] bg-baak-box px-2.5 py-2 text-[12px]/[17px]">
+      <div class="flex flex-wrap items-center gap-2.5 rounded-control bg-baak-box px-2.5 py-2 text-note">
         <span class="font-semibold text-baak-menu">Filter dalam {{ $tab }}:</span>
         <x-baak.badge label="Dikirim ulang" />
         <a href="{{ BaakUi::url('/letters', ['status' => $tab]) }}" class="font-semibold text-baak-green underline">Hapus filter</a>
@@ -55,8 +60,8 @@
     @endif
   </div>
 
-  <x-baak.table :columns="['No. pengajuan' => 155, 'Jenis surat' => null, 'Pemohon' => 185, 'Tanggal masuk' => 111, 'Status' => 94, 'Tindakan' => 51]"
-    :empty="$rows->isEmpty() ? 'Tidak ada pengajuan pada kategori ini' : null">
+  <x-baak.table min-width="980px" :columns="['No. pengajuan' => 155, 'Jenis surat' => null, 'Pemohon' => 185, 'Tanggal masuk' => 124, 'Status' => 94, 'Tindakan' => 51]"
+    :empty="$rows->isEmpty() ? ($term !== '' ? 'Tidak ada pengajuan yang cocok dengan pencarian' : 'Tidak ada pengajuan pada kategori ini') : null">
     @foreach($rows as $item)
       <tr @class(['bg-baak-row' => $loop->first])>
         <td class="font-semibold text-baak-green">{{ BaakUi::reference($item) }}</td>
@@ -69,10 +74,15 @@
             @endif
           </span>
           @if(!empty($item->resubmitted_at))
-            <span class="mb-2 block text-[11px]/[16px] font-medium">{{ BaakUi::date($item->resubmitted_at, 'j M Y, H.i') }} WIB</span>
+            <span class="mb-2 block text-note font-medium">{{ BaakUi::date($item->resubmitted_at, 'j M Y, H.i') }} WIB</span>
           @endif
         </td>
-        <td>{{ BaakUi::date($item->created_at) }}</td>
+        <td>
+          <span>
+            <span class="block">{{ BaakUi::date($item->created_at) }}</span>
+            @if($tab === 'Menunggu')<span class="block text-note font-medium text-baak-amber-ink">{{ BaakUi::waiting($since($item)) }}</span>@endif
+          </span>
+        </td>
         <td><x-baak.badge :label="BaakUi::status($item->status)" /></td>
         <td>
           <x-baak.row-action :href="BaakUi::isPreview() && !empty($item->is_resubmitted)
@@ -82,5 +92,5 @@
       </tr>
     @endforeach
   </x-baak.table>
-  <x-baak.pager :rows="$rows" :noun="'pengajuan ' . mb_strtolower($tab)" :filtered-from="$onlyResubmitted ? $inTab->count() : null" />
+  <x-baak.pager :rows="$rows" :noun="'pengajuan ' . mb_strtolower($tab)" :filtered-from="$onlyResubmitted || $term !== '' ? $inTab->count() : null" />
 </x-baak.card>
