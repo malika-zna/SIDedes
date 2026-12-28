@@ -1,6 +1,6 @@
 @props(['rows', 'noun', 'filteredFrom' => null])
-<div class="flex min-h-[51px] flex-wrap items-center justify-between gap-2 px-[18px] py-[9px]">
-  <span class="text-[12px]/[17px] font-medium text-baak-muted">
+<div class="flex min-h-[51px] flex-wrap items-center justify-between gap-2 px-5 py-2">
+  <span class="text-note font-medium text-baak-muted">
     @if($filteredFrom !== null)
       {{ $rows->total() }} hasil dari {{ $filteredFrom }} {{ $noun }}
     @elseif($rows->total() > 0)
@@ -15,7 +15,7 @@
         <x-baak.button :href="$rows->previousPageUrl()">Sebelumnya</x-baak.button>
       @endif
       @if($rows->hasMorePages())
-        <x-baak.button :href="$rows->nextPageUrl()" icon="chevron-green-16">Berikutnya</x-baak.button>
+        <x-baak.button :href="$rows->nextPageUrl()" icon-end="chevron-green-16">Berikutnya</x-baak.button>
       @endif
     </span>
   @endif

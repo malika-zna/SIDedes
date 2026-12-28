@@ -45,14 +45,14 @@
     <x-baak.button icon="download-green-16" data-unavailable="Unduh rekap belum tersedia">Unduh rekap</x-baak.button>
   </x-baak.heading>
 
-  <div class="grid gap-3.5 sm:grid-cols-3">
-    <x-baak.stat label="Surat diarsipkan" :value="$all->count()" icon="box-green-16" tone="soft" />
-    <x-baak.stat label="Masa simpan hampir habis" :value="$all->where('expiring', true)->count()" icon="clock-amber-16" tone="amber" />
-    <x-baak.stat label="Cadangan data terakhir" :value="$isPreview ? BaakUi::date(BaakSampleData::today()) : '—'" icon="shield-success-16" tone="green" />
+  <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+    <x-baak.stat compact label="Surat diarsipkan" :value="$all->count()" icon="box-green-16" tone="soft" />
+    <x-baak.stat compact label="Masa simpan hampir habis" :value="$all->where('expiring', true)->count()" icon="clock-amber-16" tone="amber" />
+    <x-baak.stat compact label="Cadangan data terakhir" :value="$isPreview ? BaakUi::date(BaakSampleData::today()) : '—'" icon="shield-success-16" tone="green" />
   </div>
 
   <x-baak.card class="overflow-hidden">
-    <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+    <div class="flex flex-col gap-3.5 px-5 py-3.5">
       <x-baak.section-title title="Surat tersimpan" description="Arsip disimpan selama 5 tahun sejak tanggal terbit" />
       <div class="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Jenis pemohon" class="flex flex-wrap gap-2">
@@ -60,19 +60,19 @@
             <x-baak.tab :href="BaakUi::url('/archive', ['jenis' => $value])" :active="$kind === $value">{{ $label }}</x-baak.tab>
           @endforeach
         </nav>
-        <x-baak.filters search="Cari nomor, nama, atau NIM" width="206px" :options="$years" option-name="tahun" option-label="Semua tahun" />
+        <x-baak.filters search="Cari nomor, nama, atau NIM" width="236px" :options="$years" option-name="tahun" option-label="Semua tahun" />
       </div>
     </div>
 
     <x-baak.table min-width="1040px" :columns="['Nomor surat' => 178, 'Jenis surat' => null, 'Pemohon' => 190, 'Tanggal terbit' => 104, 'Disimpan sampai' => 104, 'Berkas' => 92, 'Tindakan' => 55]"
       :empty="$rows->isEmpty() ? 'Tidak ada arsip yang cocok' : null">
       @foreach($rows as $item)
-        <tr @class(['!h-[66px]', 'bg-baak-row' => $loop->first])>
+        <tr @class(['md:!h-[66px]', 'bg-baak-row' => $loop->first])>
           <td class="font-semibold text-baak-green">{{ $item->number }}</td>
           <td class="font-semibold text-baak-ink">{{ $item->title }}</td>
           <td>
-            <span class="block font-semibold text-baak-ink">{{ $item->name }}</span>
-            <span class="mt-0.5 block text-[11px]/[16px]">{{ $item->identity }}{{ $item->track ? ", {$item->track}" : '' }}</span>
+            <span><span class="block font-semibold text-baak-ink">{{ $item->name }}</span>
+            <span class="mt-0.5 block text-note">{{ $item->identity }}{{ $item->track ? ", {$item->track}" : '' }}</span></span>
           </td>
           <td>{{ BaakUi::date($item->issued, 'j M Y') }}</td>
           <td>

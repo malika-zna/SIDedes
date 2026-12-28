@@ -51,7 +51,7 @@
   <x-baak.heading title="Arsip surat" description="Unduh kembali surat yang sudah terbit kapan saja" />
 
   <x-baak.card class="overflow-hidden">
-    <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+    <div class="flex flex-col gap-3.5 px-5 py-3.5">
       <x-baak.section-title title="Surat Anda" description="Surat yang sudah terbit tersimpan otomatis di sini" />
       <div class="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Jenis surat" class="flex flex-wrap gap-2">
@@ -60,18 +60,18 @@
             <x-baak.tab :href="MahasiswaUi::url('/archive', ['jenis' => $code])" :active="$kind === $code">{{ $items->first()->title }} ({{ $items->count() }})</x-baak.tab>
           @endforeach
         </nav>
-        <x-baak.filters search="Cari nomor atau jenis surat" width="205px" :options="$semesters" option-name="semester" option-label="Semua semester" />
+        <x-baak.filters search="Cari nomor atau jenis surat" width="236px" :options="$semesters" option-name="semester" option-label="Semua semester" />
       </div>
     </div>
 
     <x-baak.table min-width="960px" :columns="$columns"
       :empty="$rows->isEmpty() ? ($all->isEmpty() ? 'Belum ada surat yang terbit' : 'Tidak ada surat yang cocok') : null">
       @foreach($rows as $item)
-        <tr @class(['!h-[66px]', 'bg-baak-row' => $item === $selected])>
+        <tr @class(['md:!h-[66px]', 'bg-baak-row' => $item === $selected])>
           <td class="font-semibold"><a href="{{ $selectUrl($item->id) }}" @if($item === $selected) aria-current="true" @endif class="text-baak-green hover:underline">{{ $item->number }}</a></td>
           <td>
-            <span class="block font-semibold text-baak-ink">{{ $item->title }}</span>
-            <span class="mt-0.5 block text-[11px]/[16px]">{{ $item->purpose }}</span>
+            <span><span class="block font-semibold text-baak-ink">{{ $item->title }}</span>
+            <span class="mt-0.5 block text-note">{{ $item->purpose }}</span></span>
           </td>
           <td>{{ BaakUi::date($item->issued, 'j M Y') }}</td>
           @if($hasExtra)
@@ -89,10 +89,10 @@
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
     @if($selected)
-      <x-baak.card id="rincian" class="flex scroll-mt-4 flex-col gap-[15px] px-[19px] py-[17px]">
-        <p class="text-[12px]/[16px] font-semibold text-baak-green">Rincian surat terpilih</p>
-        <h2 class="text-[17px]/[24px] font-bold">{{ $selected->title }}</h2>
-        <dl class="grid gap-x-4 gap-y-[15px] sm:grid-cols-2">
+      <x-baak.card id="rincian" class="flex scroll-mt-4 flex-col gap-3.5 px-5 py-5">
+        <p class="text-note font-semibold text-baak-green">Rincian surat terpilih</p>
+        <h2 class="text-title font-bold">{{ $selected->title }}</h2>
+        <dl class="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
           <x-baak.field label="No. pengajuan">{{ $selected->ref }}</x-baak.field>
           <x-baak.field label="Keperluan">{{ $selected->purpose }}</x-baak.field>
           @if($selected->recipient !== '—')<x-baak.field label="Ditujukan kepada">{{ $selected->recipient }}</x-baak.field>@endif
@@ -109,9 +109,9 @@
       </x-baak.card>
     @endif
 
-    <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
-      <p class="text-[12px]/[16px] font-semibold text-baak-green">Surat asli</p>
-      <h2 class="text-[17px]/[24px] font-bold">Butuh tanda tangan basah?</h2>
+    <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
+      <p class="text-note font-semibold text-baak-green">Surat asli</p>
+      <h2 class="text-title font-bold">Butuh tanda tangan basah?</h2>
       <x-mahasiswa.tip icon="bell-green-16" title="Hubungi BAAK lebih dulu">Tanyakan kapan surat asli siap diambil</x-mahasiswa.tip>
       <x-mahasiswa.tip icon="inbox-soft-16" title="Ambil di loket BAAK">Tanggal pengambilan dicatat petugas</x-mahasiswa.tip>
       <x-mahasiswa.tip icon="calendar-amber-16" tone="amber" title="Perhatikan masa berlaku">Surat Aktif Kuliah berlaku 1 semester</x-mahasiswa.tip>
