@@ -91,26 +91,27 @@ final class LetterForm
   private const WAKET = ['Data pejabat (Waket III)', 'Pejabat penanda tangan surat, terisi otomatis'];
   private const PURPOSE = ['Keperluan surat', 'Kolom bertanda * wajib diisi'];
 
+  /** Urutan bagian: keperluan surat, data mahasiswa, lalu pejabat penanda tangan. */
   private const LAYOUT = [
     'SKA' => [
+      [...self::PURPOSE, ['purpose_category', 'active_year']],
       [...self::STUDENT, ['student_name', 'student_nim', 'gender', 'ttl', 'nik', 'academic_year', 'address']],
       [...self::WAKET, ['waket3_name', 'waket3_nidn']],
-      [...self::PURPOSE, ['purpose_category']],
     ],
     'PP' => [
+      [...self::PURPOSE, ['purpose_category', 'active_year', 'recipient', 'execution_month']],
       [...self::STUDENT, ['student_name', 'student_nim', 'prodi', 'academic_year']],
       ['Data Kaprodi', 'Pejabat penanda tangan surat, terisi otomatis', ['kaprodi_name', 'kaprodi_nim']],
-      [...self::PURPOSE, ['purpose_category', 'execution_month', 'recipient']],
     ],
     'AKT' => [
+      [...self::PURPOSE, ['purpose_category', 'active_year']],
       [...self::STUDENT, ['student_name', 'student_nim', 'prodi', 'class_name', 'semester', 'academic_year']],
       [...self::WAKET, ['waket3_name', 'waket3_nidn', 'waket3_position', 'waket3_institution']],
-      [...self::PURPOSE, ['purpose_category']],
       ['Data orang tua / wali', 'Isi sesuai data kepegawaian orang tua', ['parent_name', 'parent_nip', 'parent_rank', 'parent_institution']],
     ],
     'AK' => [
-      [...self::STUDENT, ['student_name', 'student_nim', 'ttl', 'prodi', 'department', 'active_date']],
       [...self::PURPOSE, ['purpose_category', 'active_year']],
+      [...self::STUDENT, ['student_name', 'student_nim', 'ttl', 'prodi', 'department', 'active_date']],
     ],
   ];
 

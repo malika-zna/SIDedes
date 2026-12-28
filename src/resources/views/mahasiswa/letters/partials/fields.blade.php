@@ -8,7 +8,7 @@
         <p class="mt-[3px] text-[12px]/[17px] text-baak-muted">{{ $section->locked ? $section->description : ($section->fields[0]->locked ? 'Lengkapi kolom bertanda * karena belum ada di profil Anda' : $section->description) }}</p>
       </div>
       @if($section->locked)
-        <x-baak.badge label="Terisi otomatis" icon="lock-green-14" class="gap-[5px]" />
+        <x-baak.badge label="Terisi otomatis" icon="lock-muted-15" class="gap-[5px] !bg-[#f3f4f6] !text-[#4b5563]" />
       @endif
     </div>
     <div class="grid gap-x-4 gap-y-[13px] sm:grid-cols-2">

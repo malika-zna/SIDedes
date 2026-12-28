@@ -4,15 +4,15 @@
   $id = "{$prefix}-{$field->name}";
   $invalid = $errors->has($field->key);
   $control = \Illuminate\Support\Arr::toCssClasses([
-    'mt-[5px] block w-full border px-[11px] py-[9px] text-[13px]/[18px] font-medium placeholder:font-normal placeholder:text-[#6f867f]',
+    'mt-[5px] block w-full border px-[11px] py-[9px] text-[13px]/[18px] font-medium placeholder:font-normal placeholder:text-[#6b7280]',
     $field->type === 'textarea' ? 'min-h-[58px] rounded-[18px]' : 'h-[38px] rounded-[15px]',
-    'bg-baak-box pr-9 text-[#35534a]' => $field->locked,
+    'bg-[#f3f4f6] pr-9 text-[#4b5563]' => $field->locked,
     'bg-white text-baak-ink' => !$field->locked,
     'appearance-none cursor-pointer pr-9' => $field->type === 'select' && !$field->locked,
-    $invalid ? 'border-[#c4513f]' : 'border-[#d5e6df]',
+    $invalid ? 'border-[#c4513f]' : 'border-[#e0e2e6]',
   ]);
 @endphp
-<div @class(['sm:col-span-2' => $field->type === 'textarea' || $field->name === 'recipient'])>
+<div @class(['sm:col-span-2' => $field->type === 'textarea'])>
   <label for="{{ $id }}" class="text-[12px]/[17px] font-semibold">{{ $field->label }}@if(!$field->locked) *@endif</label>
   <div class="relative">
     @if($field->type === 'textarea')
