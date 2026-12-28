@@ -3,35 +3,124 @@
 @section('content')
   @php
     $user = auth()->user() ?? ($previewUser ?? null);
+
+    // Helper aman untuk membaca kolom profil user (mendukung variasi nama kolom)
+    $userVal = function (array $keys, string $default = '') use ($user) {
+      if (!$user) {
+        return $default;
+      }
+      foreach ($keys as $key) {
+        $val = data_get($user, $key);
+        if (filled($val)) {
+          return (string) $val;
+        }
+      }
+      return $default;
+    };
+
+    // Helper aman untuk membaca data pejabat dari variabel controller atau tabel officials
+    $birthPlace = $userVal(['birth_place', 'tempat_lahir']);
+    $birthDate = $userVal(['birth_date', 'tanggal_lahir']);
+    $formattedBirthDate = $birthDate;
+    if ($birthDate !== '') {
+      try {
+        $formattedBirthDate = \Illuminate\Support\Carbon::parse($birthDate)->translatedFormat('d F Y');
+      } catch (\Throwable $e) {
+        $formattedBirthDate = $birthDate;
+      }
+    }
+
+    $ttlFallback = $userVal(['ttl']);
+    if ($ttlFallback === '') {
+      $ttlFallback = trim(implode(', ', array_filter([$birthPlace, $formattedBirthDate])));
+    }
+
+    $activeYearObj = is_array($activeAcademicYear ?? null)
+      ? (object) $activeAcademicYear
+      : ($activeAcademicYear ?? null);
+    $defaultAcademicYear = (string) (
+      data_get($activeYearObj, 'label')
+      ?: $userVal(['academic_year', 'tahun_akademik', 'angkatan'], '2026/2027')
+    );
+    $activeAcademicYearId = data_get($activeYearObj, 'id');
+
+    $waket3Obj = is_array($waket3 ?? null) ? (object) $waket3 : ($waket3 ?? null);
+    $studentProdi = $userVal(['prodi', 'study_program'], 'S1 Keperawatan');
+    $kaprodiObj = is_array($kaprodi ?? null) ? (object) $kaprodi : ($kaprodi ?? null);
+
+    $waket3Data = [
+      'name' => (string) data_get($waket3Obj, 'name', 'Ns. Hendra Wijaya, M.Kep.'),
+      'nidn_nip' => (string) data_get($waket3Obj, 'nidn_nip', '0715048201'),
+      'position' => (string) data_get($waket3Obj, 'position', 'Wakil Ketua III Bidang Kemahasiswaan'),
+      'institution' => (string) data_get($waket3Obj, 'institution', 'STIKES Malang'),
+    ];
+
+    $kaprodiData = [
+      'name' => (string) data_get($kaprodiObj, 'name', 'Dr. Ratna Kusuma, S.Kep., Ns., M.Kep.'),
+      'nidn_nip' => (string) data_get($kaprodiObj, 'nidn_nip', '0720097902'),
+    ];
+
+    $student = [
+      'name' => $userVal(['name', 'nama'], 'Nabila Putri Rahma'),
+      'nim' => $userVal(['nim'], '230101045'),
+      'gender' => $userVal(['gender', 'jk', 'jenis_kelamin'], 'Perempuan'),
+      'ttl' => $ttlFallback,
+      'nik' => $userVal(['nik', 'no_ktp', 'ktp']),
+      'address' => $userVal(['address', 'alamat']),
+      'prodi' => $studentProdi,
+      'department' => $userVal(['department', 'jurusan', 'major'], 'Keperawatan'),
+      'class_name' => $userVal(['class_name', 'kelas'], '7A'),
+      'semester' => $userVal(['semester'], '7'),
+      'academic_year' => $defaultAcademicYear,
+      'active_date' => $userVal(['active_date', 'tanggal_aktif']),
+    ];
+
     $suratList = [
+      'SKA' => [
+        'name' => 'Surat Keterangan Alumni',
+        'short' => 'Keterangan resmi bahwa mahasiswa telah menyelesaikan studi / alumni.',
+        'desc' => 'Surat keterangan alumni yang mencantumkan data lulusan dan pejabat penandatangan Waket III.',
+        'example' => 'Pemberkasan kerja, kredensial alumni, atau administrasi lanjutan.',
+        'unit' => 'BAAK memverifikasi status kelulusan dan data pejabat sebelum surat diterbitkan.',
+        'purposes' => ['Pemberkasan Kerja', 'Administrasi Alumni', 'Verifikasi Instansi'],
+      ],
+      'PP' => [
+        'name' => 'Surat Pengantar Ijin Penelitian',
+        'short' => 'Pengantar resmi untuk kegiatan penelitian, praktik, atau magang.',
+        'desc' => 'Surat pengantar resmi dari kampus untuk pelaksanaan penelitian atau praktik di instansi tujuan.',
+        'example' => 'Penelitian skripsi/KTI, praktik klinik, atau survei lapangan.',
+        'unit' => 'BAAK memverifikasi tujuan, bulan pelaksanaan, dan data Kaprodi sebelum surat terbit.',
+        'purposes' => ['Penelitian Skripsi / KTI', 'Praktik Klinik / Magang', 'Observasi Lapangan'],
+      ],
+      'AKT' => [
+        'name' => 'Surat Aktif Kuliah (Tunjangan)',
+        'short' => 'Keterangan aktif kuliah untuk keperluan tunjangan orang tua / instansi.',
+        'desc' => 'Surat aktif kuliah yang dilengkapi data orang tua/wali serta pejabat Waket III.',
+        'example' => 'Tunjangan anak PNS/TNI/Polri/BUMN atau administrasi kepegawaian orang tua.',
+        'unit' => 'BAAK memverifikasi status semester, kelas, dan data orang tua sebelum surat terbit.',
+        'purposes' => ['Tunjangan Pegawai / PNS', 'Tunjangan Orang Tua / Instansi', 'Administrasi BPJS / Keluarga'],
+      ],
       'AK' => [
         'name' => 'Surat Aktif Kuliah',
         'short' => 'Bukti bahwa Anda terdaftar sebagai mahasiswa aktif.',
-        'desc' => 'Surat resmi yang menerangkan status aktif mahasiswa pada semester berjalan.',
-        'example' => 'Beasiswa, administrasi, atau persyaratan kegiatan.',
+        'desc' => 'Surat resmi yang menerangkan status aktif mahasiswa pada semester dan jurusan berjalan.',
+        'example' => 'Beasiswa, administrasi kampus, atau persyaratan kegiatan.',
         'unit' => 'BAAK memverifikasi pengajuan sebelum surat diterbitkan.',
-        'purposes' => ['Beasiswa', 'Tunjangan Orang Tua / BPJS', 'Administrasi Kependudukan', 'Lomba / Kegiatan Mahasiswa'],
-      ],
-      'PP' => [
-        'name' => 'Surat Pengantar Praktik',
-        'short' => 'Pengantar resmi untuk kegiatan praktik atau magang.',
-        'desc' => 'Surat pengantar resmi dari kampus untuk pelaksanaan praktik klinik atau magang.',
-        'example' => 'Praktik Klinik Keperawatan, Magang Rumah Sakit / Puskesmas.',
-        'unit' => 'BAAK memverifikasi lokasi dan periode praktik sebelum surat terbit.',
-        'purposes' => ['Praktik Klinik', 'Magang / PKL', 'Observasi Lapangan'],
-      ],
-      'SR' => [
-        'name' => 'Surat Rekomendasi',
-        'short' => 'Rekomendasi akademik untuk keperluan studi atau kegiatan.',
-        'desc' => 'Surat rekomendasi resmi institusi untuk program pertukaran, beasiswa, atau kompetisi.',
-        'example' => 'Pertukaran Mahasiswa, Beasiswa Unggulan, Delegasi Nasional.',
-        'unit' => 'BAAK meninjau kelayakan akademik sebelum menerbitkan surat.',
-        'purposes' => ['Beasiswa', 'Pertukaran Mahasiswa', 'Delegasi / Kompetisi'],
+        'purposes' => ['Beasiswa', 'Administrasi Kependudukan', 'Lomba / Kegiatan Mahasiswa'],
       ],
     ];
+
+    $initialCategory = old('category', 'SKA');
+    if (!array_key_exists($initialCategory, $suratList)) {
+      $initialCategory = 'SKA';
+    }
+    $initialMeta = $suratList[$initialCategory];
+
+    $lockedInputClass = 'mt-1.5 min-h-10 w-full rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-sm text-[#52525b] focus:outline-none';
+    $editableInputClass = 'mt-1.5 min-h-10 w-full rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm text-[#18181b] focus:border-[#6b21a8] focus:outline-none';
   @endphp
 
-  <div id="wizard-container" data-step="1" data-selected="AK">
+  <div id="wizard-container" data-step="1" data-selected="{{ $initialCategory }}">
     <!-- Header -->
     <div>
       <p class="text-[11px] font-bold tracking-[.12em] text-[#6b21a8] uppercase">LAYANAN SURAT / PENGAJUAN BARU</p>
@@ -77,11 +166,12 @@
 
         <div class="mt-4 space-y-3">
           @foreach ($suratList as $code => $item)
+            @php $isSelected = $code === $initialCategory; @endphp
             <label data-letter-card="{{ $code }}"
-              class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4 transition {{ $code === 'AK' ? 'border-[#a855f7] bg-[#faf5ff]' : 'border-[#e5e7eb] bg-white hover:bg-slate-50' }}">
+              class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4 transition {{ $isSelected ? 'border-[#a855f7] bg-[#faf5ff]' : 'border-[#e5e7eb] bg-white hover:bg-slate-50' }}">
               <div class="flex items-center gap-3.5">
                 <span
-                  class="grid size-9 shrink-0 place-items-center rounded-lg {{ $code === 'AK' ? 'bg-[#f3e8ff] text-[#6b21a8]' : 'bg-slate-100 text-[#52525b]' }}">
+                  class="grid size-9 shrink-0 place-items-center rounded-lg {{ $isSelected ? 'bg-[#f3e8ff] text-[#6b21a8]' : 'bg-slate-100 text-[#52525b]' }}">
                   @include('partials.icon', ['name' => 'file', 'size' => 17])
                 </span>
                 <div>
@@ -89,7 +179,7 @@
                   <div class="mt-0.5 text-xs text-[#71717a]">{{ $item['short'] }}</div>
                 </div>
               </div>
-              <input type="radio" name="selected_type" value="{{ $code }}" {{ $code === 'AK' ? 'checked' : '' }}
+              <input type="radio" name="selected_type" value="{{ $code }}" {{ $isSelected ? 'checked' : '' }}
                 class="size-4 accent-[#6b21a8]" />
             </label>
           @endforeach
@@ -110,10 +200,8 @@
       <!-- Panel Samping Info Jenis Surat -->
       <aside class="rounded-xl border border-[#e5e7eb] bg-white p-5">
         <p class="text-[10px] font-bold tracking-[.12em] text-[#71717a] uppercase">JENIS SURAT TERPILIH</p>
-        <h3 id="preview-title" class="mt-1.5 text-base font-bold text-[#18181b]">Surat Aktif Kuliah</h3>
-        <p id="preview-desc" class="mt-1.5 text-xs leading-relaxed text-[#71717a]">
-          Surat resmi yang menerangkan status aktif mahasiswa pada semester berjalan.
-        </p>
+        <h3 id="preview-title" class="mt-1.5 text-base font-bold text-[#18181b]">{{ $initialMeta['name'] }}</h3>
+        <p id="preview-desc" class="mt-1.5 text-xs leading-relaxed text-[#71717a]">{{ $initialMeta['desc'] }}</p>
 
         <div class="mt-4 space-y-3.5 border-t border-[#f1f5f9] pt-4">
           <div class="flex items-start gap-2.5">
@@ -122,9 +210,7 @@
             </span>
             <div>
               <div class="text-xs font-semibold text-[#18181b]">Contoh keperluan</div>
-              <p id="preview-example" class="mt-0.5 text-xs text-[#71717a]">
-                Beasiswa, administrasi, atau persyaratan kegiatan.
-              </p>
+              <p id="preview-example" class="mt-0.5 text-xs text-[#71717a]">{{ $initialMeta['example'] }}</p>
             </div>
           </div>
 
@@ -134,107 +220,336 @@
             </span>
             <div>
               <div class="text-xs font-semibold text-[#18181b]">Peninjauan oleh BAAK</div>
-              <p id="preview-unit" class="mt-0.5 text-xs text-[#71717a]">
-                BAAK memverifikasi pengajuan sebelum surat diterbitkan.
-              </p>
+              <p id="preview-unit" class="mt-0.5 text-xs text-[#71717a]">{{ $initialMeta['unit'] }}</p>
             </div>
           </div>
         </div>
       </aside>
     </div>
 
-    <!-- STEP 2: FORMULIR PENGAJUAN -->
+    <!-- STEP 2: FORMULIR PENGAJUAN DINAMIS -->
     <form id="step-2-panel" method="POST" action="{{ route('letters.store') }}"
       class="mt-5 hidden grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
       @csrf
-      <input type="hidden" name="category" id="form-category" value="AK" />
+      <input type="hidden" name="category" id="form-category" value="{{ $initialCategory }}" />
+      @if ($activeAcademicYearId)
+        <input type="hidden" name="academic_year_id" value="{{ old('academic_year_id', $activeAcademicYearId) }}" />
+      @endif
 
       <section class="rounded-xl border border-[#e5e7eb] bg-white p-5 sm:p-6">
-        <!-- Data Mahasiswa -->
+        <!-- Kategori Keperluan Umum -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-[#18181b]">Data mahasiswa</h2>
-            <p class="mt-0.5 text-xs text-[#71717a]">Data di bawah ini diambil dari profil akademik Anda.</p>
+            <h2 class="text-base font-bold text-[#18181b]">Informasi pengajuan</h2>
+            <p class="mt-0.5 text-xs text-[#71717a]">Identitas mahasiswa, Waket III, dan tahun akademik terisi otomatis.
+            </p>
           </div>
-          <span
-            class="inline-flex items-center gap-1.5 rounded-full bg-[#f3e8ff] px-3 py-1 text-[11px] font-semibold text-[#6b21a8]">
-            @include('partials.icon', ['name' => 'shield', 'size' => 12]) Terisi otomatis
-          </span>
+          <div class="flex items-center gap-2">
+            <span
+              class="inline-flex items-center gap-1 rounded-full bg-[#dcfce7] px-2.5 py-1 text-[11px] font-semibold text-[#15803d]">
+              @include('partials.icon', ['name' => 'shield', 'size' => 12]) Auto-fill aktif
+            </span>
+            <span id="active-letter-badge"
+              class="inline-flex items-center rounded-full bg-[#f3e8ff] px-3 py-1 text-[11px] font-semibold text-[#6b21a8]">
+              {{ $initialMeta['name'] }}
+            </span>
+          </div>
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label class="block text-xs font-semibold text-[#18181b]">Nama lengkap</label>
-            <div
-              class="mt-1.5 flex min-h-10 items-center justify-between rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-sm text-[#52525b]">
-              <span>{{ $user?->name ?? 'Nadia Putri' }}</span>
-              @include('partials.icon', ['name' => 'shield', 'size' => 14])
-            </div>
+            <label for="purpose_category" class="block text-xs font-semibold text-[#18181b]">
+              Kategori keperluan <span class="text-red-600">*</span>
+            </label>
+            <select id="purpose_category" name="purpose_category" required data-old-value="{{ old('purpose_category') }}"
+              class="{{ $editableInputClass }}">
+              <option value="">Pilih kategori keperluan</option>
+            </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-[#18181b]">NIM</label>
-            <div
-              class="mt-1.5 flex min-h-10 items-center justify-between rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-sm text-[#52525b]">
-              <span>{{ $user?->nim ?? '23104027' }}</span>
-              @include('partials.icon', ['name' => 'shield', 'size' => 14])
+            <label class="block text-xs font-semibold text-[#18181b]">Tahun akademik aktif</label>
+            <input type="text" value="{{ $defaultAcademicYear }}" readonly class="{{ $lockedInputClass }}" />
+          </div>
+        </div>
+
+        <!-- 1. SURAT KETERANGAN ALUMNI (SKA) -->
+        <div data-type-fields="SKA" class="mt-6 space-y-6 border-t border-[#f1f5f9] pt-6">
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Pejabat (Waket III · Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama Waket 3</label>
+                <input type="text" name="details[waket3_name]"
+                  value="{{ old('details.waket3_name', $waket3Data['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIDN Waket 3</label>
+                <input type="text" name="details[waket3_nidn]"
+                  value="{{ old('details.waket3_nidn', $waket3Data['nidn_nip']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
             </div>
           </div>
+
           <div>
-            <label class="block text-xs font-semibold text-[#18181b]">Program studi</label>
-            <div
-              class="mt-1.5 flex min-h-10 items-center justify-between rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-sm text-[#52525b]">
-              <span>{{ $user?->prodi ?? 'S1 Keperawatan' }}</span>
-              @include('partials.icon', ['name' => 'shield', 'size' => 14])
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-[#18181b]">Semester</label>
-            <div
-              class="mt-1.5 flex min-h-10 items-center justify-between rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-3 text-sm text-[#52525b]">
-              <span>{{ $user?->semester ?? '7' }}</span>
-              @include('partials.icon', ['name' => 'shield', 'size' => 14])
+            <h3 class="text-sm font-bold text-[#18181b]">Data Alumni / Mahasiswa (Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama mhs</label>
+                <input type="text" name="details[student_name]"
+                  value="{{ old('details.student_name', $student['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIM mhs</label>
+                <input type="text" name="details[student_nim]" value="{{ old('details.student_nim', $student['nim']) }}"
+                  readonly required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">JK mhs</label>
+                <input type="text" name="details[gender]" value="{{ old('details.gender', $student['gender']) }}" readonly
+                  required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">TTL mhs</label>
+                <input type="text" name="details[ttl]" value="{{ old('details.ttl', $student['ttl']) }}"
+                  @readonly($student['ttl'] !== '') required placeholder="Contoh: Malang, 17 Agustus 2004"
+                  class="{{ $student['ttl'] !== '' ? $lockedInputClass : $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">No KTP mhs</label>
+                <input type="text" name="details[nik]" value="{{ old('details.nik', $student['nik']) }}"
+                  @readonly($student['nik'] !== '') required placeholder="16 digit NIK"
+                  class="{{ $student['nik'] !== '' ? $lockedInputClass : $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Tahun akademik mhs</label>
+                <input type="text" name="details[academic_year]"
+                  value="{{ old('details.academic_year', $student['academic_year']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-[#18181b]">Alamat mhs</label>
+                <textarea name="details[address]" rows="2" @readonly($student['address'] !== '') required
+                  placeholder="Alamat lengkap sesuai KTP / domisili"
+                  class="mt-1.5 w-full rounded-lg border border-[#e5e7eb] p-3 text-sm focus:outline-none {{ $student['address'] !== '' ? 'bg-[#f8fafc] text-[#52525b]' : 'bg-white text-[#18181b] focus:border-[#6b21a8]' }}">{{ old('details.address', $student['address']) }}</textarea>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Keperluan Surat -->
-        <div class="mt-6 border-t border-[#f1f5f9] pt-6">
-          <h2 class="text-base font-bold text-[#18181b]">Keperluan surat</h2>
-          <p class="mt-0.5 text-xs text-[#71717a]">Kolom bertanda * wajib diisi.</p>
-
-          <div class="mt-4 space-y-4">
-            <div>
-              <label for="purpose_category" class="block text-xs font-semibold text-[#18181b]">
-                Kategori keperluan <span class="text-red-600">*</span>
-              </label>
-              <select id="purpose_category" name="purpose_category" required
-                class="mt-1.5 min-h-10 w-full rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm text-[#18181b] focus:border-[#6b21a8] focus:outline-none">
-                <option value="">Pilih kategori keperluan</option>
-                <option value="Beasiswa">Beasiswa</option>
-                <option value="Tunjangan Orang Tua / BPJS">Tunjangan Orang Tua / BPJS</option>
-                <option value="Praktik Klinik / Magang">Praktik Klinik / Magang</option>
-                <option value="Administrasi Lainnya">Administrasi Lainnya</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="recipient" class="block text-xs font-semibold text-[#18181b]">
-                Ditujukan kepada <span class="text-red-600">*</span>
-              </label>
-              <input type="text" id="recipient" name="recipient" required
-                placeholder="Contoh: Kepala Bagian Kemahasiswaan / Direktur RSUD"
-                class="mt-1.5 min-h-10 w-full rounded-lg border border-[#e5e7eb] bg-white px-3 text-sm text-[#18181b] focus:border-[#6b21a8] focus:outline-none" />
-            </div>
-
-            <div>
-              <label for="notes" class="block text-xs font-semibold text-[#18181b]">
-                Keterangan tambahan (opsional)
-              </label>
-              <textarea id="notes" name="notes" rows="3"
-                placeholder="Tuliskan detail tambahan seperti periode magang atau nama program..."
-                class="mt-1.5 w-full rounded-lg border border-[#e5e7eb] bg-white p-3 text-sm text-[#18181b] focus:border-[#6b21a8] focus:outline-none"></textarea>
+        <!-- 2. SURAT PENGANTAR IJIN PENELITIAN (PP) -->
+        <div data-type-fields="PP" class="mt-6 hidden space-y-6 border-t border-[#f1f5f9] pt-6">
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Tujuan & Data Mahasiswa</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-[#18181b]">Penerima surat <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[recipient]" value="{{ old('details.recipient') }}" required
+                  placeholder="Contoh: Direktur RSUD / Kepala Dinas Kesehatan" class="{{ $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama mhs</label>
+                <input type="text" name="details[student_name]"
+                  value="{{ old('details.student_name', $student['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIM mhs</label>
+                <input type="text" name="details[student_nim]" value="{{ old('details.student_nim', $student['nim']) }}"
+                  readonly required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Prodi mhs</label>
+                <input type="text" name="details[prodi]" value="{{ old('details.prodi', $student['prodi']) }}" readonly
+                  required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Tahun ajaran (Otomatis)</label>
+                <input type="text" name="details[academic_year]"
+                  value="{{ old('details.academic_year', $student['academic_year']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-[#18181b]">Bulan pelaksanaan <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[execution_month]" value="{{ old('details.execution_month') }}" required
+                  placeholder="Contoh: Januari – Februari 2027" class="{{ $editableInputClass }}" />
+              </div>
             </div>
           </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Kaprodi (Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama kaprodi</label>
+                <input type="text" name="details[kaprodi_name]"
+                  value="{{ old('details.kaprodi_name', $kaprodiData['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIM / NIP kaprodi</label>
+                <input type="text" name="details[kaprodi_nim]"
+                  value="{{ old('details.kaprodi_nim', $kaprodiData['nidn_nip']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. SURAT AKTIF KULIAH (TUNJANGAN) (AKT) -->
+        <div data-type-fields="AKT" class="mt-6 hidden space-y-6 border-t border-[#f1f5f9] pt-6">
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Pejabat (Waket III · Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama waket 3</label>
+                <input type="text" name="details[waket3_name]"
+                  value="{{ old('details.waket3_name', $waket3Data['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIDN waket 3</label>
+                <input type="text" name="details[waket3_nidn]"
+                  value="{{ old('details.waket3_nidn', $waket3Data['nidn_nip']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Jabatan waket 3</label>
+                <input type="text" name="details[waket3_position]"
+                  value="{{ old('details.waket3_position', $waket3Data['position']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Instansi waket 3</label>
+                <input type="text" name="details[waket3_institution]"
+                  value="{{ old('details.waket3_institution', $waket3Data['institution']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Mahasiswa (Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama mhs</label>
+                <input type="text" name="details[student_name]"
+                  value="{{ old('details.student_name', $student['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIM mhs</label>
+                <input type="text" name="details[student_nim]" value="{{ old('details.student_nim', $student['nim']) }}"
+                  readonly required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Prodi mhs</label>
+                <input type="text" name="details[prodi]" value="{{ old('details.prodi', $student['prodi']) }}" readonly
+                  required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Kelas mhs</label>
+                <input type="text" name="details[class_name]"
+                  value="{{ old('details.class_name', $student['class_name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Semester mhs</label>
+                <input type="text" name="details[semester]" value="{{ old('details.semester', $student['semester']) }}"
+                  readonly required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Tahun akademik</label>
+                <input type="text" name="details[academic_year]"
+                  value="{{ old('details.academic_year', $student['academic_year']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Orang Tua / Wali</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama ortu <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[parent_name]" value="{{ old('details.parent_name') }}" required
+                  class="{{ $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIP ortu <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[parent_nip]" value="{{ old('details.parent_nip') }}" required
+                  class="{{ $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Gol/pangkat ortu <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[parent_rank]" value="{{ old('details.parent_rank') }}" required
+                  placeholder="Contoh: III/c - Penata" class="{{ $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Instansi ortu <span
+                    class="text-red-600">*</span></label>
+                <input type="text" name="details[parent_institution]" value="{{ old('details.parent_institution') }}"
+                  required class="{{ $editableInputClass }}" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. SURAT AKTIF KULIAH (AK) -->
+        <div data-type-fields="AK" class="mt-6 hidden space-y-6 border-t border-[#f1f5f9] pt-6">
+          <div>
+            <h3 class="text-sm font-bold text-[#18181b]">Data Mahasiswa (Otomatis)</h3>
+            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Nama mhs</label>
+                <input type="text" name="details[student_name]"
+                  value="{{ old('details.student_name', $student['name']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">TTL mhs</label>
+                <input type="text" name="details[ttl]" value="{{ old('details.ttl', $student['ttl']) }}"
+                  @readonly($student['ttl'] !== '') required placeholder="Contoh: Malang, 17 Agustus 2004"
+                  class="{{ $student['ttl'] !== '' ? $lockedInputClass : $editableInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">NIM mhs</label>
+                <input type="text" name="details[student_nim]" value="{{ old('details.student_nim', $student['nim']) }}"
+                  readonly required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Prodi mhs</label>
+                <input type="text" name="details[prodi]" value="{{ old('details.prodi', $student['prodi']) }}" readonly
+                  required class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Jurusan mhs</label>
+                <input type="text" name="details[department]"
+                  value="{{ old('details.department', $student['department']) }}" readonly required
+                  class="{{ $lockedInputClass }}" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#18181b]">Tanggal aktif kuliah mhs</label>
+                <input type="date" name="details[active_date]"
+                  value="{{ old('details.active_date', $student['active_date']) }}" @readonly($student['active_date'] !== '') required
+                  class="{{ $student['active_date'] !== '' ? $lockedInputClass : $editableInputClass }}" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catatan Tambahan Umum -->
+        <div class="mt-6 border-t border-[#f1f5f9] pt-6">
+          <label for="notes" class="block text-xs font-semibold text-[#18181b]">Keterangan tambahan (opsional)</label>
+          <textarea id="notes" name="notes" rows="3" placeholder="Catatan pendukung untuk verifikator BAAK..."
+            class="mt-1.5 w-full rounded-lg border border-[#e5e7eb] bg-white p-3 text-sm text-[#18181b] focus:border-[#6b21a8] focus:outline-none">{{ old('notes') }}</textarea>
         </div>
 
         <div class="mt-6 flex items-center justify-between border-t border-[#f1f5f9] pt-5">
@@ -252,35 +567,25 @@
       <!-- Panel Samping Sebelum Mengirim -->
       <aside class="rounded-xl border border-[#e5e7eb] bg-white p-5">
         <p class="text-[10px] font-bold tracking-[.12em] text-[#71717a] uppercase">SEBELUM MENGIRIM</p>
-
         <div class="mt-3.5 space-y-4">
           <div class="flex items-start gap-2.5">
             <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[#f3e8ff] text-[#6b21a8]">
               @include('partials.icon', ['name' => 'help', 'size' => 14])
             </span>
             <div>
-              <div class="text-xs font-semibold text-[#18181b]">Periksa kembali data</div>
-              <p class="mt-0.5 text-xs text-[#71717a]">Pastikan nama, NIM, dan program studi sudah sesuai.</p>
+              <div class="text-xs font-semibold text-[#18181b]">Identitas & pejabat otomatis</div>
+              <p class="mt-0.5 text-xs text-[#71717a]">Data mahasiswa, Waket III, Kaprodi, dan tahun akademik aktif
+                diambil otomatis.</p>
             </div>
           </div>
-
           <div class="flex items-start gap-2.5">
             <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
               @include('partials.icon', ['name' => 'edit', 'size' => 14])
             </span>
             <div>
-              <div class="text-xs font-semibold text-[#18181b]">Data akademik tidak sesuai?</div>
-              <p class="mt-0.5 text-xs text-[#71717a]">Hubungi BAAK sebelum meneruskan pengajuan.</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-2.5">
-            <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[#dcfce7] text-[#15803d]">
-              @include('partials.icon', ['name' => 'shield', 'size' => 14])
-            </span>
-            <div>
-              <div class="text-xs font-semibold text-[#18181b]">Tulis tujuan dengan jelas</div>
-              <p class="mt-0.5 text-xs text-[#71717a]">Nama instansi atau pihak penerima membantu BAAK menyiapkan surat.</p>
+              <div class="text-xs font-semibold text-[#18181b]">Data profil tidak sesuai?</div>
+              <p class="mt-0.5 text-xs text-[#71717a]">Hubungi BAAK untuk memperbarui master data mahasiswa atau pejabat.
+              </p>
             </div>
           </div>
         </div>
@@ -298,37 +603,72 @@
       const badge1 = document.getElementById('step-badge-1');
       const badge2 = document.getElementById('step-badge-2');
       const formCategory = document.getElementById('form-category');
-      let selectedCode = 'AK';
+      const purposeSelect = document.getElementById('purpose_category');
+      const activeBadge = document.getElementById('active-letter-badge');
+
+      let selectedCode = @json($initialCategory);
+
+      function populatePurposes(code) {
+        const item = meta[code];
+        const savedOld = purposeSelect.dataset.oldValue || '';
+        purposeSelect.innerHTML = '<option value="">Pilih kategori keperluan</option>';
+
+        (item?.purposes || []).forEach((purpose) => {
+          const opt = document.createElement('option');
+          opt.value = purpose;
+          opt.textContent = purpose;
+          if (savedOld && savedOld === purpose) {
+            opt.selected = true;
+          }
+          purposeSelect.appendChild(opt);
+        });
+        purposeSelect.dataset.oldValue = '';
+      }
+
+      function syncTypeFields(code) {
+        formCategory.value = code;
+        activeBadge.textContent = meta[code]?.name || code;
+        populatePurposes(code);
+
+        document.querySelectorAll('[data-type-fields]').forEach((group) => {
+          const isMatch = group.getAttribute('data-type-fields') === code;
+          group.classList.toggle('hidden', !isMatch);
+
+          group.querySelectorAll('input, select, textarea').forEach((el) => {
+            el.disabled = !isMatch;
+          });
+        });
+
+        const item = meta[code];
+        if (item) {
+          document.getElementById('preview-title').textContent = item.name;
+          document.getElementById('preview-desc').textContent = item.desc;
+          document.getElementById('preview-example').textContent = item.example;
+          document.getElementById('preview-unit').textContent = item.unit;
+        }
+
+        document.querySelectorAll('[data-letter-card]').forEach((card) => {
+          const active = card.getAttribute('data-letter-card') === code;
+          card.className = `flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4 transition ${active ? 'border-[#a855f7] bg-[#faf5ff]' : 'border-[#e5e7eb] bg-white hover:bg-slate-50'
+            }`;
+        });
+      }
 
       document.querySelectorAll('input[name="selected_type"]').forEach((radio) => {
         radio.addEventListener('change', (e) => {
           selectedCode = e.target.value;
-          formCategory.value = selectedCode;
-
-          const item = meta[selectedCode];
-          if (item) {
-            document.getElementById('preview-title').textContent = item.name;
-            document.getElementById('preview-desc').textContent = item.desc;
-            document.getElementById('preview-example').textContent = item.example;
-            document.getElementById('preview-unit').textContent = item.unit;
-          }
-
-          document.querySelectorAll('[data-letter-card]').forEach((card) => {
-            const active = card.getAttribute('data-letter-card') === selectedCode;
-            card.className = `flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4 transition ${
-              active ? 'border-[#a855f7] bg-[#faf5ff]' : 'border-[#e5e7eb] bg-white hover:bg-slate-50'
-            }`;
-          });
+          syncTypeFields(selectedCode);
         });
       });
 
       document.getElementById('btn-to-step-2')?.addEventListener('click', () => {
+        syncTypeFields(selectedCode);
         step1Panel.classList.add('hidden');
         step2Panel.classList.remove('hidden');
         step2Panel.classList.add('grid');
 
         pageTitle.textContent = 'Formulir ' + meta[selectedCode].name;
-        pageSubtitle.textContent = 'Periksa data akademik dan isi keperluan surat sebelum mengirim pengajuan.';
+        pageSubtitle.textContent = 'Lengkapi data sesuai jenis surat sebelum mengirim pengajuan.';
 
         badge1.className = 'grid size-7 shrink-0 place-items-center rounded-full bg-[#dcfce7] text-xs font-bold text-[#15803d]';
         badge1.textContent = '✓';
@@ -347,6 +687,8 @@
         badge1.textContent = '1';
         badge2.className = 'grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-[#71717a]';
       });
+
+      syncTypeFields(selectedCode);
     })();
   </script>
 @endsection

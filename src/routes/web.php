@@ -23,13 +23,13 @@ if (app()->environment('local')) {
 
     $categories = [
       'AK' => ['name' => 'Surat Aktif Kuliah'],
-      'PP' => ['name' => 'Surat Pengantar Praktik'],
-      'IP' => ['name' => 'Surat Rekomendasi'],
+      'PP' => ['name' => 'Surat Pengantar Ijin Penelitian'],
+      'SA' => ['name' => 'Surat Keterangan Alumni'],
     ];
 
     $recentLetters = collect([
       (object) ['id' => '01941234-5678-7000-8000-000000000001', 'category' => 'AK', 'type' => 'AK', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-048', 'applicant_name' => 'Nadia Putri', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'status' => 'Menunggu', 'created_at' => now()],
-      (object) ['id' => '01941234-5678-7000-8000-000000000002', 'category' => 'PP', 'type' => 'PP', 'title' => 'Surat Pengantar Praktik', 'number' => 'AKD-2026-042', 'applicant_name' => 'Rizky Mahendra', 'purpose' => 'Praktik Klinik', 'recipient' => 'RSUD Saiful Anwar', 'detail' => 'Praktik Klinik Keperawatan', 'status' => 'Diverifikasi', 'created_at' => now()->subDay()],
+      (object) ['id' => '01941234-5678-7000-8000-000000000002', 'category' => 'PP', 'type' => 'PP', 'title' => 'Surat Pengantar Ijin Penelitian', 'number' => 'AKD-2026-042', 'applicant_name' => 'Rizky Mahendra', 'purpose' => 'Praktik Klinik', 'recipient' => 'RSUD Saiful Anwar', 'detail' => 'Praktik Klinik Keperawatan', 'status' => 'Diverifikasi', 'created_at' => now()->subDay()],
       (object) ['id' => '01941234-5678-7000-8000-000000000003', 'category' => 'IP', 'type' => 'IP', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-036', 'applicant_name' => 'Intan Aprilia', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'note' => 'Tambahkan nama program beasiswa dan batas pengumpulan pada kolom Keterangan tambahan, lalu kirim ulang pengajuan.', 'status' => 'Perlu revisi', 'created_at' => now()->subDays(5)],
       (object) ['id' => '01941234-5678-7000-8000-000000000004', 'category' => 'AK', 'type' => 'AK', 'title' => 'Surat Aktif Kuliah', 'number' => 'AKD-2026-029', 'applicant_name' => 'Bayu Nugroho', 'purpose' => 'Beasiswa', 'recipient' => 'Panitia Seleksi Beasiswa', 'detail' => 'Persyaratan administrasi pendaftaran beasiswa.', 'status' => 'Terbit', 'created_at' => now()->subDays(11)],
     ]);
@@ -55,9 +55,30 @@ if (app()->environment('local')) {
     });
 
     // 2. Halaman Khusus Mahasiswa (Arahkan ke mahasiswa.letters.*)
-    Route::get('/letters/create', fn(Request $r) => view('mahasiswa.letters.create', [
-      'previewUser' => $getPreviewUser($r),
-    ]));
+    Route::get('/letters/create', function (Request $r) use ($getPreviewUser) {
+      $user = $getPreviewUser($r);
+      $prodi = (string) ($user->prodi ?? 'S1 Keperawatan');
+
+      $officials = \Illuminate\Support\Facades\Schema::hasTable('officials')
+        ? \Illuminate\Support\Facades\DB::table('officials')->where('is_active', true)->orderByDesc('id')->get()
+        : collect();
+
+      $waket3 = $officials->firstWhere('role_key', 'WAKET_3');
+      $kaprodi = $officials->first(fn($o) => ($o->role_key ?? null) === 'KAPRODI' && ($o->prodi ?? null) === $prodi)
+        ?? $officials->firstWhere('role_key', 'KAPRODI');
+
+      $activeAcademicYear = \Illuminate\Support\Facades\Schema::hasTable('academic_years')
+        ? \Illuminate\Support\Facades\DB::table('academic_years')->orderByDesc('is_active')->orderByDesc('id')->first()
+        : null;
+
+      return view('mahasiswa.letters.create', [
+        'previewUser' => $user,
+        'officials' => $officials,
+        'waket3' => $waket3,
+        'kaprodi' => $kaprodi,
+        'activeAcademicYear' => $activeAcademicYear,
+      ]);
+    });
 
     Route::get('/letters/{id}/confirmation', fn(Request $r, string $id) => view('mahasiswa.letters.confirmation', [
       'previewUser' => $getPreviewUser($r),

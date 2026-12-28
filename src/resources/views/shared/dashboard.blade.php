@@ -285,7 +285,7 @@
       @elseif($role === 'BAAK' || $role === 'HRD')
         @php
           $topItems = $role === 'BAAK'
-            ? [['Surat Aktif Kuliah', 22, 48], ['Surat Pengantar Praktik', 14, 48], ['Surat Rekomendasi', 7, 48], ['Jenis lainnya', 5, 48]]
+            ? [['Surat Aktif Kuliah', 22, 48], ['Surat Pengantar Ijin Penelitian', 14, 48], ['Surat Keterangan Alumni', 7, 48], ['Jenis lainnya', 5, 48]]
             : [['Surat Tugas', 10, 24], ['Surat Keterangan Kerja', 7, 24], ['Surat Izin Cuti', 5, 24], ['Jenis lainnya', 2, 24]];
         @endphp
         <h2 class="text-base font-bold text-[#18181b]">Jenis surat teratas</h2>

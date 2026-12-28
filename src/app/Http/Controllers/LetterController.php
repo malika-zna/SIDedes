@@ -16,12 +16,13 @@ use Illuminate\Validation\Rule;
 
 class LetterController
 {
-  private const ACADEMIC = ['AK', 'PP', 'IP'];
+  private const ACADEMIC = ['SKA', 'PP', 'AKT', 'AK'];
   private const PERSONNEL = ['SK', 'ST', 'SKK'];
   private const TYPES = [
-    'AK' => ['Surat Aktif Kuliah', 'Instansi tujuan', 'Dengan ini menerangkan bahwa mahasiswa tersebut tercatat aktif mengikuti perkuliahan.'],
-    'PP' => ['Surat Pengantar Penelitian', 'Judul dan lokasi penelitian', 'Dengan ini kami mengantar mahasiswa tersebut untuk melaksanakan kegiatan penelitian sesuai rincian di bawah.'],
-    'IP' => ['Surat Izin Praktik', 'Lokasi dan periode praktik', 'Dengan ini kami memberikan izin kepada mahasiswa tersebut untuk mengikuti kegiatan praktik sesuai rincian di bawah.'],
+    'SKA' => ['Surat Keterangan Alumni', 'Data alumni dan pejabat', 'Dengan ini menerangkan bahwa yang bersangkutan telah menyelesaikan studi / tercatat sebagai alumni.'],
+    'PP' => ['Surat Pengantar Ijin Penelitian', 'Lokasi, waktu, dan Kaprodi', 'Dengan ini kami mengantar mahasiswa tersebut untuk melaksanakan kegiatan penelitian sesuai rincian di bawah.'],
+    'AKT' => ['Surat Aktif Kuliah (Tunjangan)', 'Data mahasiswa, Waket III, dan orang tua', 'Dengan ini menerangkan bahwa mahasiswa tersebut aktif kuliah untuk keperluan tunjangan keluarga.'],
+    'AK' => ['Surat Aktif Kuliah', 'Status aktif dan jurusan', 'Dengan ini menerangkan bahwa mahasiswa tersebut tercatat aktif mengikuti perkuliahan.'],
     'SK' => ['Surat Keputusan', 'Pokok keputusan', 'STIKES Malang menetapkan keputusan kepegawaian sebagaimana tercantum di bawah.'],
     'ST' => ['Surat Tugas', 'Tugas, lokasi, dan periode', 'STIKES Malang memberikan tugas kepada pegawai terkait sebagaimana tercantum di bawah.'],
     'SKK' => ['Surat Keterangan Kerja', 'Jabatan dan unit kerja', 'STIKES Malang menerangkan status kerja pegawai terkait sebagaimana tercantum di bawah.'],
@@ -61,7 +62,6 @@ class LetterController
       }
     }
 
-
     $letters = $query->get()->map(fn($row) => $this->formatLetter($row));
     $stats = $this->statsFor($request);
     $view = view()->exists("{$role}.letters.index") ? "{$role}.letters.index" : 'sidedes.letters';
@@ -84,11 +84,50 @@ class LetterController
     abort_unless(in_array($request->user()->role, ['MAHASISWA', 'HRD'], true), 403);
     $stats = $this->statsFor($request);
     $role = strtolower($request->user()->role);
+    $studentProdi = (string) ($request->user()->prodi ?? 'S1 Keperawatan');
+
+    $officials = Schema::hasTable('officials')
+      ? DB::table('officials')->where('is_active', true)->orderByDesc('id')->get()
+      : collect();
+
+    $waket3 = $this->pickOfficial($officials, 'WAKET_3');
+    $kaprodi = $this->pickOfficial($officials, 'KAPRODI', $studentProdi);
+
+    $activeAcademicYear = Schema::hasTable('academic_years')
+      ? DB::table('academic_years')->orderByDesc('is_active')->orderByDesc('id')->first()
+      : null;
 
     return view("{$role}.letters.create", [
       'types' => self::TYPES,
       'pendingCount' => $stats['pending'],
+      'officials' => $officials,
+      'waket3' => $waket3,
+      'kaprodi' => $kaprodi,
+      'activeAcademicYear' => $activeAcademicYear,
     ]);
+  }
+
+  private function pickOfficial($officials, string $roleKey, ?string $prodi = null): ?object
+  {
+    $collection = collect($officials);
+
+    if ($prodi !== null) {
+      $byProdi = $collection->first(
+        fn($item) => (bool) data_get($item, 'is_active', true)
+          && data_get($item, 'role_key') === $roleKey
+          && data_get($item, 'prodi') === $prodi
+      );
+      if ($byProdi) {
+        return is_array($byProdi) ? (object) $byProdi : $byProdi;
+      }
+    }
+
+    $fallback = $collection->first(
+      fn($item) => (bool) data_get($item, 'is_active', true)
+        && data_get($item, 'role_key') === $roleKey
+    );
+
+    return $fallback ? (is_array($fallback) ? (object) $fallback : $fallback) : null;
   }
 
   public function create(Request $request)
@@ -133,7 +172,6 @@ class LetterController
     $stats = $this->statsFor($request);
     $actor = $request->user();
 
-    // Jika BAAK membuka detail, arahkan ke halaman verifikasi BAAK
     if ($actor->role === 'BAAK') {
       return redirect()->route('baak.letters.verify', $id);
     }
@@ -189,6 +227,9 @@ class LetterController
         'updated_at' => now(),
       ];
 
+      if (Schema::hasColumn('letters', 'details') && isset($data['details'])) {
+        $updatePayload['details'] = $data['details'];
+      }
       if (Schema::hasColumn('letters', 'recipient') && isset($data['recipient'])) {
         $updatePayload['recipient'] = $data['recipient'];
       }
@@ -298,6 +339,7 @@ class LetterController
       'pendingCount' => $stats['pending'],
     ]);
   }
+
   public function publishConfirm(Request $request, string $id)
   {
     abort_unless($request->user()->role === 'BAAK', 403);
@@ -308,6 +350,7 @@ class LetterController
       'pendingCount' => $stats['pending'],
     ]);
   }
+
   public function publish(Request $request, string $id)
   {
     $actor = $request->user();
@@ -326,6 +369,7 @@ class LetterController
     return redirect()->route('baak.letters.published', $id)
       ->with('notice', 'Surat berhasil diterbitkan.');
   }
+
   public function publishedSummary(Request $request, string $id)
   {
     abort_unless($request->user()->role === 'BAAK', 403);
@@ -336,9 +380,11 @@ class LetterController
       'pendingCount' => $stats['pending'],
     ]);
   }
+
   // =========================================================================
-// 4. REVIEW HRD/ADMIN, VALIDASI QR PUBLIK, UNDUH PDF & LOG AKTIVITAS
-// =========================================================================
+  // 4. REVIEW HRD/ADMIN, VALIDASI QR PUBLIK, UNDUH PDF & LOG AKTIVITAS
+  // =========================================================================
+
   public function review(Request $request, string $id)
   {
     $actor = $request->user();
@@ -379,6 +425,7 @@ class LetterController
     }, 3);
     return redirect()->route('letters.show', $id)->with('notice', 'Status surat diperbarui.');
   }
+
   public function validatePage(Request $request)
   {
     $token = trim((string) $request->query('token', ''));
@@ -401,6 +448,7 @@ class LetterController
       'error' => $error,
     ]);
   }
+
   public function validateToken(string $token)
   {
     $result = $this->findVerifiedLetter($token);
@@ -414,6 +462,7 @@ class LetterController
       ])
       ->header('Cache-Control', 'no-store');
   }
+
   public function pdf(Request $request, string $id)
   {
     $letter = $this->visible($request)
@@ -430,6 +479,7 @@ class LetterController
       'X-Content-Type-Options' => 'nosniff',
     ]);
   }
+
   public function activity(Request $request)
   {
     abort_unless($request->user()->role === 'ADMIN', 403, 'Log hanya tersedia untuk ADMIN.');
@@ -447,15 +497,18 @@ class LetterController
       'pendingCount' => $stats['pending'],
     ]);
   }
+
   // =========================================================================
-// 5. HELPER INTERNAL
-// =========================================================================
+  // 5. HELPER INTERNAL
+  // =========================================================================
+
   private function findLetterOrFail(Request $request, string $id): object
   {
     $letter = $this->baseListQuery($request)->where('letters.id', $id)->first();
     abort_unless($letter, 404, 'Surat tidak ditemukan.');
     return $this->formatLetter($letter);
   }
+
   private function formatLetter(object $row): object
   {
     $row->title = self::TYPES[$row->category][0] ?? 'Surat Akademik';
@@ -463,8 +516,23 @@ class LetterController
     if (!empty($row->created_at) && is_string($row->created_at)) {
       $row->created_at = Carbon::parse($row->created_at, 'UTC')->timezone('Asia/Jakarta');
     }
+
+    $detailsData = [];
+    if (isset($row->details)) {
+      if (is_array($row->details)) {
+        $detailsData = $row->details;
+      } elseif (is_string($row->details) && $row->details !== '') {
+        $decoded = json_decode($row->details, true);
+        if (is_array($decoded)) {
+          $detailsData = $decoded;
+        }
+      }
+    }
+    $row->details_data = $detailsData;
+
     return $row;
   }
+
   private function categoriesMap(): array
   {
     $map = [];
@@ -473,6 +541,7 @@ class LetterController
     }
     return $map;
   }
+
   private function baseListQuery(Request $request): Builder
   {
     $columns = [
@@ -489,8 +558,7 @@ class LetterController
       'letters.reviewed_by',
       'owner.name as owner_name',
     ];
-    // Sertakan kolom opsional jika sudah ditambahkan di migrasi database
-    foreach (['recipient', 'previous_detail', 'is_resubmitted', 'issued_at'] as $optionalCol) {
+    foreach (['details', 'recipient', 'previous_detail', 'is_resubmitted', 'issued_at'] as $optionalCol) {
       if (Schema::hasColumn('letters', $optionalCol)) {
         $columns[] = "letters.{$optionalCol}";
       }
@@ -501,6 +569,7 @@ class LetterController
       ->orderByDesc('letters.id')
       ->select($columns);
   }
+
   private function statsFor(Request $request): array
   {
     $rows = $this->visible($request)
@@ -515,6 +584,7 @@ class LetterController
       'issued' => (int) ($rows['Terbit'] ?? 0),
     ];
   }
+
   private function findVerifiedLetter(string $token): ?object
   {
     return DB::table('letters')
@@ -522,6 +592,7 @@ class LetterController
       ->where('token_hash', hash('sha256', $token))
       ->first(['category', 'number', 'issued_at']);
   }
+
   private function visible(Request $request): Builder
   {
     $user = $request->user();
@@ -536,32 +607,112 @@ class LetterController
       default => abort(403),
     };
   }
+
   private function input(Request $request): array
   {
     $role = $request->user()->role;
     abort_unless(in_array($role, ['MAHASISWA', 'HRD'], true), 403, 'Peran Anda tidak dapat mengajukan surat.');
-    $validated = $request->validate([
+
+    if ($request->filled('purpose_category') && !$request->filled('purpose')) {
+      $request->merge(['purpose' => $request->input('purpose_category')]);
+    }
+    if ($request->filled('notes') && !$request->filled('detail')) {
+      $request->merge(['detail' => $request->input('notes')]);
+    }
+
+    $category = (string) $request->input('category', '');
+
+    $rules = [
       'category' => ['required', Rule::in($role === 'MAHASISWA' ? self::ACADEMIC : self::PERSONNEL)],
       'purpose' => 'required|string|max:240',
       'recipient' => 'nullable|string|max:240',
       'detail' => 'nullable|string|max:2000',
       'subject' => $role === 'HRD' ? 'required|string|max:180' : 'prohibited',
       'status' => 'nullable|in:Draft,Menunggu Verifikasi',
-    ]);
+      'details' => $role === 'MAHASISWA' ? 'required|array' : 'nullable|array',
+    ];
+
+    $detailRules = match ($category) {
+      'SKA' => [
+        'details.waket3_name' => ['required', 'string', 'max:150'],
+        'details.waket3_nidn' => ['required', 'string', 'max:50'],
+        'details.student_name' => ['required', 'string', 'max:150'],
+        'details.student_nim' => ['required', 'string', 'max:50'],
+        'details.gender' => ['required', 'in:Laki-laki,Perempuan'],
+        'details.ttl' => ['required', 'string', 'max:150'],
+        'details.nik' => ['required', 'string', 'max:30'],
+        'details.address' => ['required', 'string', 'max:500'],
+        'details.academic_year' => ['required', 'string', 'max:50'],
+      ],
+      'PP' => [
+        'details.recipient' => ['required', 'string', 'max:200'],
+        'details.prodi' => ['required', 'string', 'max:150'],
+        'details.academic_year' => ['required', 'string', 'max:50'],
+        'details.student_name' => ['required', 'string', 'max:150'],
+        'details.student_nim' => ['required', 'string', 'max:50'],
+        'details.execution_month' => ['required', 'string', 'max:100'],
+        'details.kaprodi_name' => ['required', 'string', 'max:150'],
+        'details.kaprodi_nim' => ['required', 'string', 'max:50'],
+      ],
+      'AKT' => [
+        'details.waket3_name' => ['required', 'string', 'max:150'],
+        'details.waket3_nidn' => ['required', 'string', 'max:50'],
+        'details.waket3_position' => ['required', 'string', 'max:150'],
+        'details.waket3_institution' => ['required', 'string', 'max:150'],
+        'details.student_name' => ['required', 'string', 'max:150'],
+        'details.student_nim' => ['required', 'string', 'max:50'],
+        'details.prodi' => ['required', 'string', 'max:150'],
+        'details.class_name' => ['required', 'string', 'max:100'],
+        'details.semester' => ['required', 'string', 'max:30'],
+        'details.academic_year' => ['required', 'string', 'max:50'],
+        'details.parent_name' => ['required', 'string', 'max:150'],
+        'details.parent_nip' => ['required', 'string', 'max:50'],
+        'details.parent_rank' => ['required', 'string', 'max:100'],
+        'details.parent_institution' => ['required', 'string', 'max:150'],
+      ],
+      'AK' => [
+        'details.student_name' => ['required', 'string', 'max:150'],
+        'details.ttl' => ['required', 'string', 'max:150'],
+        'details.student_nim' => ['required', 'string', 'max:50'],
+        'details.prodi' => ['required', 'string', 'max:150'],
+        'details.department' => ['required', 'string', 'max:150'],
+        'details.active_date' => ['required', 'date'],
+      ],
+      default => [],
+    };
+
+    $validated = $request->validate($rules + $detailRules);
+    $detailsArray = $validated['details'] ?? [];
+
+    $summaryDetail = $validated['detail'] ?? null;
+    if (($summaryDetail === null || $summaryDetail === '') && !empty($detailsArray)) {
+      $summaryDetail = collect($detailsArray)
+        ->map(fn($v, $k) => "{$k}: {$v}")
+        ->implode(' | ');
+    }
+
+    $recipient = $validated['recipient'] ?? ($detailsArray['recipient'] ?? null);
+
     $payload = [
       'category' => $validated['category'],
       'purpose' => $validated['purpose'],
-      'detail' => $validated['detail'] ?? '-',
+      'detail' => $summaryDetail ?: '-',
       'status' => $validated['status'] ?? 'Menunggu Verifikasi',
     ];
+
     if (isset($validated['subject'])) {
       $payload['subject'] = $validated['subject'];
     }
-    if (Schema::hasColumn('letters', 'recipient') && isset($validated['recipient'])) {
-      $payload['recipient'] = $validated['recipient'];
+    if (Schema::hasColumn('letters', 'recipient') && $recipient !== null) {
+      $payload['recipient'] = $recipient;
     }
+    if (Schema::hasColumn('letters', 'details')) {
+      $payload['details'] = json_encode($detailsArray, JSON_UNESCAPED_UNICODE);
+    }
+
     return $payload;
   }
+
   private function issue(object $letter, int $actor): array
   {
     $issued = now('Asia/Jakarta');
@@ -575,6 +726,19 @@ class LetterController
     $qr = (new SvgWriter())->write(QrCode::create($url)->setSize(260)->setMargin(12))->getDataUri();
     $owner = DB::table('users')->where('id', $letter->owner_id)->first(['name', 'nim', 'prodi']);
     [$title, $label, $intro] = self::TYPES[$letter->category];
+
+    $details = [];
+    if (isset($letter->details)) {
+      if (is_array($letter->details)) {
+        $details = $letter->details;
+      } elseif (is_string($letter->details) && $letter->details !== '') {
+        $decoded = json_decode($letter->details, true);
+        if (is_array($decoded)) {
+          $details = $decoded;
+        }
+      }
+    }
+
     $html = view('letter', [
       'number' => $number,
       'issued' => $issued->locale('id')->translatedFormat('j F Y'),
@@ -583,11 +747,13 @@ class LetterController
       'intro' => $intro,
       'qr' => $qr,
       'token' => $token,
-      'name' => $letter->subject ?? $owner->name,
-      'nim' => $letter->subject ? null : $owner->nim,
-      'prodi' => $letter->subject ? null : $owner->prodi,
+      'category' => $letter->category,
+      'name' => $details['student_name'] ?? $letter->subject ?? $owner->name,
+      'nim' => $letter->subject ? null : ($details['student_nim'] ?? $owner->nim),
+      'prodi' => $letter->subject ? null : ($details['prodi'] ?? $owner->prodi),
       'purpose' => $letter->purpose,
       'detail' => $letter->detail,
+      'details' => $details,
     ])->render();
     $options = new Options([
       'isRemoteEnabled' => false,
@@ -607,6 +773,7 @@ class LetterController
       'pdf_base64' => base64_encode($pdf->output()),
     ];
   }
+
   private function audit(Request $request, string $id, string $action): void
   {
     DB::table('letter_activity')->insert([
@@ -621,6 +788,7 @@ class LetterController
   // =========================================================================
   // ALUR TINJAUAN, REVISI & PENERBITAN HRD
   // =========================================================================
+
   public function hrdReviewDetail(Request $request, string $id)
   {
     abort_unless($request->user()->role === 'HRD', 403);
@@ -728,5 +896,4 @@ class LetterController
       'pendingCount' => $stats['pending'],
     ]);
   }
-
 }

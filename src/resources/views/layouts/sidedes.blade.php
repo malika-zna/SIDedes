@@ -7,7 +7,8 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="csrf-token" content="{{ csrf_token() }}" />
   <title>{{ $title ?? 'SIDedes · STIKes Kendedes Malang' }}</title>
-  <link rel="icon" href="{{ asset('SIDedes.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ asset('d black.svg') }}" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="{{ asset('d white.svg') }}" type="image/svg+xml" media="(prefers-color-scheme: dark)">
   @vite(['resources/css/app.css'])
   <style>
     dialog::backdrop {
