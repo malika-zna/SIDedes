@@ -1,8 +1,8 @@
 @props(['letter', 'issued' => false])
-<x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
-  <p class="text-[12px]/[16px] font-semibold text-baak-green">Informasi pengajuan</p>
-  <h2 class="text-[19px]/[27px] font-bold">Rincian pengajuan</h2>
-  <dl class="flex flex-col gap-[13px]">
+<x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
+  <p class="text-note font-semibold text-baak-green">Informasi pengajuan</p>
+  <h2 class="text-title font-bold">Rincian pengajuan</h2>
+  <dl class="flex flex-col gap-3.5">
     <x-baak.field label="Nomor pengajuan">{{ $letter->ref }}</x-baak.field>
     <x-baak.field label="Pemohon">{{ $letter->applicant }}</x-baak.field>
     <div class="h-px bg-baak-line" role="presentation"></div>

@@ -19,8 +19,8 @@
   <x-mahasiswa.banner :title="$data->title" :reference="$data->ref" :status="$data->status" />
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
-    <x-baak.card class="px-[22px] py-5">
-      <form method="{{ $isPreview ? 'GET' : 'POST' }}" class="flex flex-col gap-[13px]"
+    <x-baak.card class="px-5 py-5">
+      <form method="{{ $isPreview ? 'GET' : 'POST' }}" class="flex flex-col gap-3.5"
         action="{{ $isPreview ? url("/preview/letters/{$data->id}/resubmit-confirmation") : route('letters.update', $data->id) }}">
         @if($isPreview)
           <input type="hidden" name="role" value="MAHASISWA">
@@ -44,7 +44,7 @@
     </x-baak.card>
 
     <x-mahasiswa.side :eyebrow="$draft ? 'Sebelum mengirim' : 'Sebelum kirim ulang'" :title="$draft ? 'Periksa kembali data' : 'Periksa perbaikan'">
-      <p class="text-[13px]/[18px] text-baak-muted">{{ $draft ? 'Pastikan semua kolom bertanda * sudah terisi' : 'Pastikan semua yang diminta pada catatan BAAK sudah diperbaiki' }}</p>
+      <p class="text-body text-baak-muted">{{ $draft ? 'Pastikan semua kolom bertanda * sudah terisi' : 'Pastikan semua yang diminta pada catatan BAAK sudah diperbaiki' }}</p>
       <div class="h-px bg-baak-line"></div>
       <x-mahasiswa.tip icon="info-green-16" title="Data akademik tidak sesuai?">Hubungi BAAK sebelum meneruskan pengajuan</x-mahasiswa.tip>
       <x-mahasiswa.tip icon="edit-soft-16" title="Nomor tetap sama">{{ $draft ? 'Pengajuan' : 'Perbaikan' }} dikirim dengan nomor {{ $data->ref }}. Anda tidak perlu membuat pengajuan baru.</x-mahasiswa.tip>

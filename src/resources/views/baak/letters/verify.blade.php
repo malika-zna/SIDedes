@@ -17,27 +17,27 @@
   <x-baak.banner :title="$data->title" :letter="$data" :badges="$data->resubmitted ? ['Dikirim ulang', $data->status] : [$data->status]" />
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
-    <div class="flex flex-col items-start gap-[18px]">
-      <x-baak.card class="flex w-full flex-col gap-[13px] px-[19px] py-[17px]">
+    <div class="flex flex-col items-start gap-4.5">
+      <x-baak.card class="flex w-full flex-col gap-3.5 px-5 py-5">
         @if($data->resubmitted)
           <x-baak.section-title title="Perbandingan keterangan tambahan" description="Periksa apakah informasi yang diminta BAAK sudah ditambahkan" />
           @if($data->note)
             <x-baak.note title="Catatan BAAK sebelumnya" icon="edit-blue-16" tone="blue">{{ $data->note }}</x-baak.note>
           @endif
-          <div class="grid gap-3 text-[13px]/[18px] sm:grid-cols-2">
-            <div class="flex flex-col gap-2 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
-              <h3 class="text-[12px]/[20px] font-bold text-baak-menu">Sebelum revisi</h3>
+          <div class="grid gap-3 text-body sm:grid-cols-2">
+            <div class="flex flex-col gap-2 rounded-control border border-baak-border bg-baak-box px-3 py-3">
+              <h3 class="text-note font-semibold text-baak-menu">Sebelum revisi</h3>
               <p class="break-words whitespace-pre-line">{{ $data->previous_detail ?? '—' }}</p>
-              @if($data->previous_warning)<p class="text-[12px]/[17px] text-baak-muted">{{ $data->previous_warning }}</p>@endif
+              @if($data->previous_warning)<p class="text-note text-baak-muted">{{ $data->previous_warning }}</p>@endif
             </div>
-            <div class="flex flex-col gap-2 rounded-[22px] border border-[#d6ecda] bg-[#eef9f0] px-[13px] py-3">
+            <div class="flex flex-col gap-2 rounded-control border border-baak-success-line bg-baak-success-wash px-3 py-3">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-[12px]/[20px] font-bold text-[#24633a]">Sesudah revisi</h3>
+                <h3 class="text-note font-semibold text-baak-success-ink">Sesudah revisi</h3>
                 @if(BaakUi::isPreview())<x-baak.badge label="Data contoh" tone="green" class="!py-0.5" />@endif
               </div>
               <p class="break-words">{{ $detailLines[0] }}</p>
               @if(count($detailLines) > 1)
-                <p class="text-[12px]/[20px] font-semibold break-words whitespace-pre-line text-[#24633a]">{{ implode("\n", array_slice($detailLines, 1)) }}</p>
+                <p class="text-note font-semibold break-words whitespace-pre-line text-baak-success-ink">{{ implode("\n", array_slice($detailLines, 1)) }}</p>
               @endif
             </div>
           </div>
@@ -47,12 +47,12 @@
           <x-baak.section-title title="Tinjau berkas" description="Periksa ringkasan data akademik yang diambil dari profil mahasiswa" />
         @endif
 
-        <div class="flex flex-col gap-2.5 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
+        <div class="flex flex-col gap-2.5 rounded-control border border-baak-border bg-baak-box px-3 py-3">
           <div class="flex items-center gap-2.5">
-            <span class="rounded-[13px] bg-baak-soft p-2"><x-baak.icon name="doc-green-20" /></span>
+            <span class="rounded-control bg-baak-soft p-2"><x-baak.icon name="doc-green-20" /></span>
             <div class="min-w-0 flex-1">
-              <h3 class="text-[14px]/[20px] font-bold">Ringkasan data akademik</h3>
-              <p class="text-[12px]/[17px] text-baak-muted">Sumber: profil mahasiswa SIDedes</p>
+              <h3 class="text-body font-semibold">Ringkasan data akademik</h3>
+              <p class="text-note text-baak-muted">Sumber: profil mahasiswa SIDedes</p>
             </div>
             @if($data->nim !== '—')<x-baak.badge label="Data sesuai" />@endif
           </div>
@@ -67,7 +67,7 @@
         @unless($data->resubmitted)
           <div class="h-px bg-baak-line"></div>
           <x-baak.section-title title="Keperluan surat" description="Periksa informasi yang dibutuhkan untuk menyiapkan surat" />
-          <dl class="grid gap-x-4 gap-y-[13px] sm:grid-cols-2">
+          <dl class="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
             <x-baak.field label="Kategori keperluan">{{ $data->purpose }}</x-baak.field>
             <x-baak.field label="Ditujukan kepada">{{ $data->recipient }}</x-baak.field>
             <div class="sm:col-span-2"><x-baak.field label="Keterangan tambahan">{{ $data->detail }}</x-baak.field></div>

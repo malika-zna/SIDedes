@@ -38,11 +38,11 @@
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
     <x-baak.card class="overflow-hidden">
       <div class="flex items-center gap-2.5 px-4 py-2.5">
-        <span class="rounded-[10px] bg-baak-soft p-[7px]"><x-baak.icon name="doc-green-17" /></span>
-        <h2 class="min-w-0 flex-1 truncate text-[13px]/[18px] font-semibold">{{ $data->file }}</h2>
+        <span class="rounded-control bg-baak-soft p-2"><x-baak.icon name="doc-green-17" /></span>
+        <h2 class="min-w-0 flex-1 truncate text-body font-semibold">{{ $data->file }}</h2>
         <x-baak.badge label="Halaman 1 dari 1" class="!bg-baak-head !text-baak-menu" />
       </div>
-      <div class="bg-[#e6f2ed] px-3 py-4">
+      <div class="bg-baak-tile px-3 py-4">
         <x-baak.paper tag="DOKUMEN CONTOH  /  TIDAK BERLAKU" :heading="$heading" :reference="$data->ref" :rows="$rows" :statement="$statement"
           :purpose="'Surat ini dibuat untuk keperluan ' . $data->purpose . '.'" :date="BaakUi::date($issued ? $data->issued_at : now(), 'j F Y')"
           footnote="Contoh untuk pratinjau SIDedes. Bukan surat resmi." />
@@ -51,8 +51,8 @@
 
     <x-mahasiswa.side eyebrow="Informasi dokumen" title="Rincian surat">
       @php [$label, $tone, $icon] = MahasiswaUi::statusBadge($data->status); @endphp
-      <div><x-baak.badge :label="$label" :tone="$tone" :icon="$icon" class="gap-[5px]" /></div>
-      <dl class="flex flex-col gap-[15px]">
+      <div><x-baak.badge :label="$label" :tone="$tone" :icon="$icon" class="gap-1.5" /></div>
+      <dl class="flex flex-col gap-3.5">
         <x-baak.field label="Pemohon">{{ $data->applicant }}</x-baak.field>
         <div class="h-px bg-baak-line" role="presentation"></div>
         <x-baak.field label="Keperluan">{{ $data->purpose }}</x-baak.field>
@@ -60,9 +60,9 @@
         <x-baak.field label="Unit pemroses">BAAK</x-baak.field>
         @if($issued)<x-baak.field label="Tanggal terbit">{{ BaakUi::date($data->issued_at, 'j F Y') }}</x-baak.field>@endif
       </dl>
-      <div class="rounded-[18px] bg-baak-head px-2.5 py-2 text-[12px]/[17px]">
+      <div class="rounded-control bg-baak-head px-2.5 py-2 text-note">
         <p class="font-bold">Dokumen contoh</p>
-        <p class="mt-[3px] text-[11px]/[16px] text-baak-muted">Pratinjau ini tidak berlaku sebagai surat resmi</p>
+        <p class="mt-0.5 text-note text-baak-muted">Pratinjau ini tidak berlaku sebagai surat resmi</p>
       </div>
     </x-mahasiswa.side>
   </div>

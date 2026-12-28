@@ -29,18 +29,18 @@
   </x-baak.heading>
 
   @if($revisions->isNotEmpty())
-    <section class="flex flex-wrap items-center gap-3 rounded-[22px] bg-[#fde8e4] px-4 py-3">
-      <span class="shrink-0 rounded-[11px] bg-white p-[7px]"><x-baak.icon name="edit-red-16" /></span>
+    <section class="flex flex-wrap items-center gap-3 rounded-control bg-baak-red px-4 py-3">
+      <span class="shrink-0 rounded-control bg-white p-2"><x-baak.icon name="edit-red-16" /></span>
       <div class="min-w-0 flex-1 basis-52">
-        <h2 class="text-[14px]/[19px] font-semibold">{{ $revisions->count() }} pengajuan perlu diperbaiki</h2>
-        <p class="mt-[3px] text-[13px]/[18px] text-baak-muted">BAAK meminta perbaikan pada {{ $revisions->first()->title }}, {{ $revisions->first()->ref }}</p>
+        <h2 class="text-body font-semibold">{{ $revisions->count() }} pengajuan perlu diperbaiki</h2>
+        <p class="mt-0.5 text-body text-baak-muted">BAAK meminta perbaikan pada {{ $revisions->first()->title }}, {{ $revisions->first()->ref }}</p>
       </div>
       <x-baak.button :href="MahasiswaUi::letterUrl($revisions->first()->id)" icon="arrow-green-16">Perbaiki pengajuan</x-baak.button>
     </section>
   @endif
 
   <x-baak.card class="overflow-hidden">
-    <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+    <div class="flex flex-col gap-3.5 px-5 py-3.5">
       <x-baak.section-title title="Riwayat pengajuan" description="Pilih pengajuan untuk melihat tahapan prosesnya" />
       <div class="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Status pengajuan" class="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@
             <x-baak.tab :href="MahasiswaUi::url('/letters', ['tab' => $value])" :active="$tab === $value">{{ $label }} ({{ $items->count() }})</x-baak.tab>
           @endforeach
         </nav>
-        <x-baak.filters search="Cari nomor atau jenis surat" width="205px" :options="['lama' => 'Terlama lebih dulu']" option-name="urut" option-label="Terbaru lebih dulu" />
+        <x-baak.filters search="Cari nomor atau jenis surat" width="236px" :options="['lama' => 'Terlama lebih dulu']" option-name="urut" option-label="Terbaru lebih dulu" />
       </div>
     </div>
 
@@ -76,22 +76,22 @@
     <x-baak.pager :rows="$rows" noun="pengajuan" />
   </x-baak.card>
 
-  <div class="grid gap-3.5 lg:grid-cols-2">
-    <x-baak.card class="flex items-center gap-2.5 px-[18px] py-3.5">
-      <span class="shrink-0 self-start rounded-[11px] bg-baak-soft p-[7px]"><x-baak.icon name="bell-green-16" /></span>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <x-baak.card class="flex items-center gap-2.5 px-5 py-3.5">
+      <span class="shrink-0 self-start rounded-control bg-baak-soft p-2"><x-baak.icon name="bell-green-16" /></span>
       <div class="min-w-0 flex-1">
-        <h2 class="text-[13px]/[18px] font-semibold">Kabar lewat WhatsApp</h2>
-        <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">{{ $isPreview ? 'Anda dikabari setiap status surat berubah' : 'Belum tersedia. Pantau status surat di halaman ini' }}</p>
+        <h2 class="text-body font-semibold">Kabar lewat WhatsApp</h2>
+        <p class="mt-0.5 text-note text-baak-muted">{{ $isPreview ? 'Anda dikabari setiap status surat berubah' : 'Belum tersedia. Pantau status surat di halaman ini' }}</p>
       </div>
       @if($isPreview)
         <button type="button" data-unavailable="Kabar lewat WhatsApp belum tersedia" aria-label="Kabar lewat WhatsApp" class="cursor-pointer"><x-baak.icon name="toggle-on" /></button>
       @endif
     </x-baak.card>
-    <x-baak.card class="flex items-start gap-2.5 px-[18px] py-3.5">
-      <span class="shrink-0 rounded-[11px] bg-[#fff2d6] p-[7px]"><x-baak.icon name="clock-amber-16" /></span>
+    <x-baak.card class="flex items-start gap-2.5 px-5 py-3.5">
+      <span class="shrink-0 rounded-control bg-baak-amber p-2"><x-baak.icon name="clock-amber-16" /></span>
       <div class="min-w-0">
-        <h2 class="text-[13px]/[18px] font-semibold">Biasanya selesai dalam 1–2 hari kerja</h2>
-        <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">Bisa lebih lama jika penanda tangan sedang tidak di tempat</p>
+        <h2 class="text-body font-semibold">Biasanya selesai dalam 1–2 hari kerja</h2>
+        <p class="mt-0.5 text-note text-baak-muted">Bisa lebih lama jika penanda tangan sedang tidak di tempat</p>
       </div>
     </x-baak.card>
   </div>

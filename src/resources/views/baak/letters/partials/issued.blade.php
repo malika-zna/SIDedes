@@ -27,14 +27,14 @@
 
 <x-baak.heading title="Surat terbit" description="Pantau nomor surat, tanda tangan, dan penyerahan surat kepada mahasiswa" />
 
-<div class="grid gap-3.5 sm:grid-cols-3">
-  <x-baak.stat label="Surat terbit" :value="$stats['issued']" icon="send-success-16" tone="green" />
-  <x-baak.stat label="Menunggu diambil" :value="$hasDelivery ? $waiting : '—'" icon="clock-amber-16" tone="amber" />
-  <x-baak.stat label="Sudah diserahkan" :value="$hasDelivery ? $all->count() - $waiting : '—'" icon="check-green-16" tone="soft" />
+<div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+  <x-baak.stat compact label="Surat terbit" :value="$stats['issued']" icon="send-success-16" tone="green" />
+  <x-baak.stat compact label="Menunggu diambil" :value="$hasDelivery ? $waiting : '—'" icon="clock-amber-16" tone="amber" />
+  <x-baak.stat compact label="Sudah diserahkan" :value="$hasDelivery ? $all->count() - $waiting : '—'" icon="check-green-16" tone="soft" />
 </div>
 
 <x-baak.card class="overflow-hidden">
-  <div class="flex flex-col gap-[13px] px-[18px] py-3.5">
+  <div class="flex flex-col gap-3.5 px-5 py-3.5">
     <x-baak.section-title title="Daftar surat akademik terbit" description="Nomor surat dan tanggal pengambilan tercatat otomatis, menggantikan catatan di buku besar" />
     <div class="flex flex-wrap items-center justify-between gap-2">
       <nav aria-label="Status penyerahan" class="flex flex-wrap gap-2">

@@ -23,43 +23,43 @@
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
     <x-baak.card class="overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-3 px-[18px] py-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <x-baak.section-title title="Pertanyaan umum" description="Pilih pertanyaan untuk melihat jawabannya" />
         <input id="faq-search" type="search" placeholder="Cari pertanyaan" aria-label="Cari pertanyaan"
-          class="w-[220px] rounded-[20px] border border-baak-border bg-white px-[13px] py-2.5 text-[13px]/[18px] placeholder:text-baak-muted" />
+          class="min-h-11 w-full rounded-control border border-baak-field bg-white px-3 py-2.5 text-base/5 sm:w-[220px] sm:text-body placeholder:text-baak-muted" />
       </div>
       @foreach($questions as [$question, $answer])
         <details data-faq @if($loop->index < 2) open @endif class="group border-t border-baak-line open:bg-baak-row">
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-[18px] py-[15px] text-[14px]/[20px] font-semibold group-open:pb-1.5 [&::-webkit-details-marker]:hidden">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-body font-semibold group-open:pb-1.5 [&::-webkit-details-marker]:hidden">
             {{ $question }}
             <x-baak.icon name="chevron-down-15" class="transition-transform group-open:rotate-180" />
           </summary>
-          <p class="px-[18px] pb-[15px] text-[13px]/[20px] text-baak-muted">{{ $answer }}</p>
+          <p class="px-5 pb-[15px] text-body text-baak-muted">{{ $answer }}</p>
         </details>
       @endforeach
-      <p id="faq-empty" hidden class="border-t border-baak-line px-[18px] py-8 text-center text-[13px]/[18px] text-baak-muted">Tidak ada pertanyaan yang cocok</p>
+      <p id="faq-empty" hidden class="border-t border-baak-line px-5 py-8 text-center text-body text-baak-muted">Tidak ada pertanyaan yang cocok</p>
     </x-baak.card>
 
     <div class="flex flex-col gap-4">
-      <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
-        <p class="text-[12px]/[16px] font-semibold text-baak-green">Panduan singkat</p>
-        <h2 class="text-[17px]/[24px] font-bold">Alur kerja BAAK</h2>
-        <ol class="flex flex-col gap-[13px]">
+      <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
+        <p class="text-note font-semibold text-baak-green">Panduan singkat</p>
+        <h2 class="text-title font-bold">Alur kerja BAAK</h2>
+        <ol class="flex flex-col gap-3.5">
           @foreach($steps as [$icon, $title, $description])
             <li class="flex items-start gap-2.5">
-              <span class="shrink-0 rounded-[11px] bg-baak-soft p-[7px]"><x-baak.icon :name="$icon" /></span>
+              <span class="shrink-0 rounded-control bg-baak-soft p-2"><x-baak.icon :name="$icon" /></span>
               <div>
-                <p class="text-[13px]/[18px] font-semibold">{{ $title }}</p>
-                <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">{{ $description }}</p>
+                <p class="text-body font-semibold">{{ $title }}</p>
+                <p class="mt-0.5 text-note text-baak-muted">{{ $description }}</p>
               </div>
             </li>
           @endforeach
         </ol>
       </x-baak.card>
-      <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
-        <p class="text-[12px]/[16px] font-semibold text-baak-green">Masih butuh bantuan?</p>
-        <h2 class="text-[17px]/[24px] font-bold">Hubungi petugas</h2>
-        <dl class="flex flex-col gap-[13px]">
+      <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
+        <p class="text-note font-semibold text-baak-green">Masih butuh bantuan?</p>
+        <h2 class="text-title font-bold">Hubungi petugas</h2>
+        <dl class="flex flex-col gap-3.5">
           <x-baak.field label="Akun dan hak akses">Admin SIDedes</x-baak.field>
           <x-baak.field label="Gangguan sistem">Tim TI STIKes Kendedes</x-baak.field>
         </dl>

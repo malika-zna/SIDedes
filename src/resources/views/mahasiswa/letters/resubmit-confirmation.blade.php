@@ -17,10 +17,10 @@
   <x-mahasiswa.banner title="Perbaikan berhasil dikirim" :reference="$data->ref" :status="$data->status" icon="check-white-18" plain />
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
-    <x-baak.card class="flex flex-col gap-3.5 px-[22px] py-5">
+    <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
       <div>
-        <h2 class="text-[20px]/[28px] font-bold">Ringkasan kirim ulang</h2>
-        <p class="mt-1 text-[13px]/[18px] text-baak-muted">Riwayat singkat untuk pengajuan {{ $data->title }}</p>
+        <h2 class="text-title font-bold">Ringkasan kirim ulang</h2>
+        <p class="mt-1 text-body text-baak-muted">Riwayat singkat untuk pengajuan {{ $data->title }}</p>
       </div>
       <x-mahasiswa.timeline :steps="$steps" current-label="Terkirim" />
       <x-mahasiswa.callout title="Apa selanjutnya?" icon="info-blue-17">BAAK akan memeriksa kembali pengajuan ini. Anda bisa memantau hasilnya di Pengajuan saya.</x-mahasiswa.callout>

@@ -23,12 +23,12 @@
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
     <x-baak.card class="overflow-hidden">
-      <div class="flex items-center gap-[9px] px-3.5 py-[9px]">
-        <span class="rounded-[10px] bg-baak-soft p-1.5"><x-baak.icon name="doc-green-16" /></span>
-        <h2 class="min-w-0 flex-1 truncate text-[13px]/[18px] font-semibold">{{ $data->file }}</h2>
+      <div class="flex items-center gap-2.5 px-3.5 py-2">
+        <span class="rounded-control bg-baak-soft p-1.5"><x-baak.icon name="doc-green-16" /></span>
+        <h2 class="min-w-0 flex-1 truncate text-body font-semibold">{{ $data->file }}</h2>
         <x-baak.badge label="Draf 1 halaman" />
       </div>
-      <div class="bg-[#e6f2ed] px-3 py-3.5 sm:px-[18px]">
+      <div class="bg-baak-tile px-3 py-3.5 sm:px-5">
         <x-baak.paper :tag="$isPreview ? 'DOKUMEN CONTOH  /  TIDAK BERLAKU' : 'DRAF  /  BELUM BERLAKU'" :heading="$heading" :reference="$data->ref"
           :rows="['Nama' => $data->name, 'NIM' => $data->nim, 'Program studi' => $data->prodi, 'Semester' => $data->semester]"
           :purpose="$data->letter_purpose ?? 'Surat ini dibuat untuk keperluan ' . $data->purpose . '.'"
@@ -37,11 +37,11 @@
       </div>
     </x-baak.card>
 
-    <x-baak.card class="flex flex-col gap-[13px] px-[19px] py-[17px]">
-      <p class="text-[12px]/[16px] font-semibold text-baak-green">Template surat</p>
-      <h2 class="text-[19px]/[27px] font-bold">{{ $data->title }}</h2>
+    <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
+      <p class="text-note font-semibold text-baak-green">Template surat</p>
+      <h2 class="text-title font-bold">{{ $data->title }}</h2>
       <div><x-baak.badge :label="$issued ? 'Terbit' : 'Diverifikasi'" /></div>
-      <dl class="flex flex-col gap-[13px]">
+      <dl class="flex flex-col gap-3.5">
         <x-baak.field label="No. pengajuan">{{ $data->ref }}</x-baak.field>
         <x-baak.field label="Pemohon">{{ $data->applicant }}</x-baak.field>
         <div class="h-px bg-baak-line" role="presentation"></div>

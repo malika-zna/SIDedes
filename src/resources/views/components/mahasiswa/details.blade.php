@@ -1,6 +1,6 @@
 @props(['letter'])
 <x-mahasiswa.side eyebrow="Informasi surat" title="Rincian pengajuan">
-  <dl class="flex flex-col gap-[15px]">
+  <dl class="flex flex-col gap-3.5">
     <x-baak.field label="Pemohon">{{ $letter->applicant }}</x-baak.field>
     <div class="h-px bg-baak-line" role="presentation"></div>
     <x-baak.field label="Keperluan">{{ $letter->purpose }}</x-baak.field>

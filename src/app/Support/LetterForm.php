@@ -31,7 +31,7 @@ final class LetterForm
     ],
     'AKT' => [
       'name' => 'Surat Aktif Kuliah (Tunjangan)',
-      'icon' => 'doc-green-19',
+      'icon' => 'people-green-19',
       'short' => 'Keterangan aktif kuliah untuk keperluan tunjangan orang tua atau instansi',
       'desc' => 'Surat aktif kuliah yang dilengkapi data orang tua/wali serta pejabat Waket III',
       'example' => 'Tunjangan anak PNS/TNI/Polri/BUMN atau administrasi kepegawaian orang tua',

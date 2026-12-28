@@ -12,7 +12,7 @@
   <x-baak.banner :title="$data->title . ' telah terbit'" :letter="$data" :badges="['Terbit']" icon="send-white-22" plain />
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
-    <x-baak.card class="flex flex-col gap-4 px-[19px] py-[17px]">
+    <x-baak.card class="flex flex-col gap-4 px-5 py-5">
       <x-baak.section-title title="Bukti penerbitan" description="Pengajuan ini telah selesai diproses oleh BAAK" />
       <dl class="grid gap-4 sm:grid-cols-2">
         <x-baak.field label="Nomor pengajuan">{{ $data->ref }}</x-baak.field>
@@ -25,11 +25,11 @@
         <x-baak.field label="Template surat">{{ $data->title }}</x-baak.field>
       </dl>
       <div class="h-px bg-baak-line"></div>
-      <div class="flex flex-wrap items-center gap-2.5 rounded-[22px] border border-[#d6ecda] bg-[#eef9f0] px-[13px] py-3">
-        <span class="rounded-[13px] bg-[#dff4e3] p-2"><x-baak.icon name="doc-success-18" /></span>
+      <div class="flex flex-wrap items-center gap-2.5 rounded-control border border-baak-success-line bg-baak-success-wash px-3 py-3">
+        <span class="rounded-control bg-baak-success p-2"><x-baak.icon name="doc-success-18" /></span>
         <div class="min-w-0 flex-1">
-          <h3 class="truncate text-[14px]/[20px] font-bold">{{ $data->file }}</h3>
-          <p class="mt-0.5 text-[12px]/[17px] text-baak-muted">{{ $isPreview ? 'Dokumen contoh, 1 halaman' : 'Unduh berkas PDF surat' }}</p>
+          <h3 class="truncate text-body font-semibold">{{ $data->file }}</h3>
+          <p class="mt-0.5 text-note text-baak-muted">{{ $isPreview ? 'Dokumen contoh, 1 halaman' : 'Unduh berkas PDF surat' }}</p>
         </div>
         <x-baak.button :href="$isPreview ? BaakUi::letterUrl($data->id, 'template-preview') : route('letters.pdf', $data->id)" icon="chevron-green-16">Lihat surat</x-baak.button>
       </div>

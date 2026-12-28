@@ -14,21 +14,90 @@
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-inter: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  /* Warna halaman BAAK (desain hijau) */
-  --color-baak-page: #f1f8f5;
+  /* Warna halaman mahasiswa dan BAAK (desain hijau) */
+  --color-baak-page: #f4f7f6;
   --color-baak-ink: #12352b;
   --color-baak-menu: #2f4d44;
-  --color-baak-muted: #566b65;
+  --color-baak-muted: #475a54;
   --color-baak-green: #1f6f54;
   --color-baak-soft: #e3f4ec;
-  --color-baak-head: #eef7f3;
-  --color-baak-box: #f2f9f6;
-  --color-baak-row: #f4fbf8;
-  --color-baak-border: #e4f0eb;
-  --color-baak-line: #e4efea;
+  --color-baak-head: #f3f5f4;
+  --color-baak-box: #f6f8f7;
+  --color-baak-row: #f8faf9;
+  --color-baak-border: #dfe5e3;
+  --color-baak-line: #e8edeb;
 
-  --shadow-baak-card: 0 10px 28px -4px #1f6f5414;
-  --shadow-baak-top: 0 12px 32px -6px #1f6f541a;
+  /* Garis kolom yang bisa diisi, kontras minimal 3:1 dengan putih */
+  --color-baak-field: #858f8b;
+  --color-baak-tile: #edf2f0;
+
+  /* Warna status: menunggu, perlu revisi, terbit, diverifikasi. Tidak dipakai untuk jenis surat. */
+  --color-baak-amber: #fff2d6;
+  --color-baak-amber-ink: #7c4a05;
+  --color-baak-amber-line: #f3e6c6;
+  --color-baak-amber-wash: #fff9ec;
+  --color-baak-red: #fde8e4;
+  --color-baak-red-ink: #9a3b2e;
+  --color-baak-red-line: #f6d3cc;
+  --color-baak-red-wash: #fef5f3;
+  --color-baak-red-strong: #c4513f;
+  --color-baak-success: #dff4e3;
+  --color-baak-success-ink: #24633a;
+  --color-baak-success-line: #d6ecda;
+  --color-baak-success-wash: #eef9f0;
+  --color-baak-blue: #e1f1fd;
+  --color-baak-blue-ink: #1f5c8a;
+  --color-baak-blue-line: #d3e7f7;
+  --color-baak-blue-wash: #f0f8fe;
+
+  /* Kolom terkunci, aksen emas, dan hijau tua */
+  --color-baak-lock: #f3f4f6;
+  --color-baak-lock-ink: #4b5563;
+  --color-baak-lock-line: #e0e2e6;
+  --color-baak-placeholder: #6b7280;
+  --color-baak-gold: #ffd98a;
+  --color-baak-gold-ink: #4a2e00;
+  --color-baak-green-dark: #17543f;
+
+  /* Ukuran huruf: judul halaman, banner, angka, judul rincian, judul kartu, isi, keterangan */
+  --text-page: 32px;
+  --text-page--line-height: 40px;
+  --text-hero: 28px;
+  --text-hero--line-height: 36px;
+  --text-number: 30px;
+  --text-number--line-height: 38px;
+  --text-heading: 22px;
+  --text-heading--line-height: 30px;
+  --text-title: 18px;
+  --text-title--line-height: 25px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-note: 12px;
+  --text-note--line-height: 17px;
+
+  /* Sudut: ubah di sini untuk semua halaman mahasiswa dan BAAK */
+  --radius-banner: 16px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-badge: 6px;
+
+  /* Kartu memakai garis tipis. Bayangan hanya untuk menu yang melayang. */
+  --shadow-baak-card: 0 10px 28px -4px #12352b24;
+
+  /* Gerakan kecil: pindah langkah, tanda berhasil, dan surat di banner */
+  --animate-rise: rise 0.28s ease-out both;
+  --animate-pop: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+  --animate-drift: drift 5s ease-in-out infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.4); }
+  }
+  @keyframes drift {
+    50% { translate: 0 -6px; }
+  }
 }
 
 @layer base {
@@ -40,5 +109,24 @@
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
+  }
+
+  /* Di HP judul sedikit lebih kecil supaya tidak memakan layar */
+  @media (width < 40rem) {
+    :root {
+      --text-page: 28px;
+      --text-page--line-height: 36px;
+      --text-hero: 24px;
+      --text-hero--line-height: 31px;
+      --text-number: 28px;
+      --text-number--line-height: 36px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 }

@@ -38,6 +38,17 @@ final class BaakUi
     return self::letterUrl($letter->id, ($letter->status ?? '') === 'Terbit' ? 'published' : 'verify');
   }
 
+  /** Ikon jenis surat. Bentuknya membedakan jenis, warnanya netral karena warna dipakai untuk status. */
+  public static function typeIcon(?string $title): string
+  {
+    return match (true) {
+      str_contains((string) $title, 'Tunjangan') => 'people-green-19',
+      str_contains((string) $title, 'Aktif Kuliah') => 'grad-green-19',
+      str_contains((string) $title, 'Penelitian'), str_contains((string) $title, 'Praktik') => 'brief-green-19',
+      default => 'doc-green-19',
+    };
+  }
+
   public static function status(?string $status): string
   {
     return match ($status) {
@@ -57,6 +68,19 @@ final class BaakUi
       : Carbon::parse($value, 'UTC');
 
     return $date->timezone('Asia/Jakarta')->locale('id')->translatedFormat($format);
+  }
+
+  /** Lama pengajuan menunggu dalam hari kalender, misalnya "Menunggu 2 hari". */
+  public static function waiting(mixed $since): string
+  {
+    if (empty($since)) {
+      return '';
+    }
+    $start = Carbon::parse(self::date($since, 'Y-m-d'));
+    $today = Carbon::parse(self::date(self::isPreview() ? BaakSampleData::today() : now(), 'Y-m-d'));
+    $days = max(0, (int) $start->diffInDays($today));
+
+    return $days === 0 ? 'Masuk hari ini' : "Menunggu {$days} hari";
   }
 
   public static function dateTime(mixed $value): string

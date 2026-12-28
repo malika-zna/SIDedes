@@ -17,7 +17,7 @@
   <x-baak.banner :title="$data->title" :letter="$data" :badges="['Diverifikasi']" />
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
-    <x-baak.card class="px-[19px] py-[17px]">
+    <x-baak.card class="px-5 py-5">
       <form method="{{ $isPreview ? 'GET' : 'POST' }}" class="flex flex-col gap-4"
         action="{{ $isPreview ? url("/preview/letters/{$data->id}/published") : route('baak.letters.publish', $data->id) }}">
         @if($isPreview)
@@ -29,13 +29,13 @@
 
         <x-baak.section-title :title="'Terbitkan ' . $data->title . '?'" :description="'Surat akan diterbitkan untuk ' . $data->name . ' dari pengajuan ' . $data->ref" />
 
-        <ul class="flex flex-col gap-2.5 rounded-[22px] border border-baak-border bg-baak-box px-[13px] py-3">
+        <ul class="flex flex-col gap-2.5 rounded-control border border-baak-border bg-baak-box px-3 py-3">
           @foreach($checks as [$title, $description])
             <li class="flex items-center gap-2.5">
-              <span class="shrink-0 rounded-[11px] bg-[#dff4e3] p-[7px]"><x-baak.icon name="doc-success-17" /></span>
+              <span class="shrink-0 rounded-control bg-baak-success p-2"><x-baak.icon name="doc-success-17" /></span>
               <div class="min-w-0">
-                <p class="text-[13px]/[18px] font-bold">{{ $title }}</p>
-                <p class="mt-0.5 text-[12px]/[17px] break-words text-baak-muted">{{ $description }}</p>
+                <p class="text-body font-semibold">{{ $title }}</p>
+                <p class="mt-0.5 text-note break-words text-baak-muted">{{ $description }}</p>
               </div>
             </li>
           @endforeach

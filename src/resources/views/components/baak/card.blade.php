@@ -1,1 +1,1 @@
-<section {{ $attributes->class('rounded-[28px] border border-white bg-white shadow-baak-card') }}>{{ $slot }}</section>
+<section {{ $attributes->class('rounded-card border border-baak-border bg-white') }}>{{ $slot }}</section>

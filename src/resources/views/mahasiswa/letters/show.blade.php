@@ -23,10 +23,10 @@
 
   <div class="grid items-start gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_312px]">
     <div class="flex min-w-0 flex-col gap-4">
-      <x-baak.card class="flex flex-col gap-3.5 px-[22px] py-5">
+      <x-baak.card class="flex flex-col gap-3.5 px-5 py-5">
         <div>
-          <h2 class="text-[20px]/[28px] font-bold">Riwayat status</h2>
-          <p class="mt-1 text-[13px]/[18px] text-baak-muted">{{ $history }}</p>
+          <h2 class="text-title font-bold">Riwayat status</h2>
+          <p class="mt-1 text-body text-baak-muted">{{ $history }}</p>
         </div>
         <x-mahasiswa.timeline :steps="MahasiswaUi::timeline($letter, $activity ?? [])" />
 
@@ -66,14 +66,14 @@
       @if($submitted || $notes !== '')
         <x-baak.card class="overflow-hidden">
           <details class="group">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-[22px] py-4 [&::-webkit-details-marker]:hidden">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
               <span>
-                <span class="block text-[16px]/[23px] font-bold">Data yang diajukan</span>
-                <span class="mt-0.5 block text-[12px]/[17px] text-baak-muted">Isian formulir yang diperiksa BAAK</span>
+                <span class="block text-title font-bold">Data yang diajukan</span>
+                <span class="mt-0.5 block text-note text-baak-muted">Isian formulir yang diperiksa BAAK</span>
               </span>
               <x-baak.icon name="chevron-down-15" class="transition-transform group-open:rotate-180" />
             </summary>
-            <dl class="grid gap-x-4 gap-y-[15px] border-t border-baak-line px-[22px] py-5 sm:grid-cols-2">
+            <dl class="grid gap-x-4 gap-y-3.5 border-t border-baak-line px-5 py-5 sm:grid-cols-2">
               @foreach($submitted as $label => $value)
                 <x-baak.field :label="$label">{{ $value }}</x-baak.field>
               @endforeach
